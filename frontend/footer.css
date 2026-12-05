@@ -1,0 +1,64 @@
+.site-footer {
+  position: relative;
+  display: grid;
+  isolation: isolate;
+  color: #132536;
+  background: #76a3d4;
+  border-top: 1px solid #779ec3;
+}
+.footer-landscape {
+  position: absolute;
+  bottom: 0;
+  z-index: -1;
+  width: 100%;
+  height: clamp(255px, 41vw, 520px);
+  object-fit: cover;
+  object-position: center bottom;
+  mask-image: linear-gradient(transparent, #000 28%);
+  pointer-events: none;
+}
+.footer-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  align-items: start;
+  gap: clamp(24px, 7vw, 105px);
+  padding-top: clamp(38px, 6vw, 78px);
+}
+.footer-intro .brand { font-size: clamp(1.23rem, 2.6vw, 1.8rem); letter-spacing: -.055em; }
+.footer-intro .brand-mark { color: #213d66; background: #f8f1df; }
+.footer-intro p { max-width: 29ch; margin-top: 10px; color: #263c50; }
+.footer-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.footer-nav h2 { margin-bottom: 10px; font-size: 1rem; letter-spacing: -.015em; }
+.footer-nav ul { margin: 0; padding: 0; list-style: none; }
+.footer-nav li + li { margin-top: 4px; }
+.footer-nav a { display: inline-block; padding-block: 3px; color: #20374e; font-size: .9rem; text-decoration-thickness: 1px; text-decoration-color: transparent; }
+.footer-nav a:hover { text-decoration-color: currentColor; }
+.footer-bottom {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: clamp(230px, 32vw, 400px);
+  padding-bottom: clamp(14px, 3vw, 36px);
+  margin-top: 22px;
+}
+.footer-bottom > p, .footer-top {
+  width: fit-content;
+  padding: 7px 11px;
+  color: #1b2d39;
+  background: #fff8e8;
+  border: 1px solid #60674b36;
+  border-radius: 4px;
+  font-size: .78rem;
+}
+.footer-controls { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 7px; }
+.footer-top { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; }
+.footer-top:hover { background: white; text-decoration: underline; }
+@media (max-width: 760px) {
+  .footer-content { grid-template-columns: minmax(0, 1fr); }
+  .footer-nav { gap: 12px; }
+  .footer-landscape { object-position: 59% bottom; }
+}
+@media (max-width: 380px) {
+  .footer-bottom { align-items: flex-start; justify-content: flex-end; flex-direction: column; }
+}

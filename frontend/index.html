@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Investigate suspicious messages, offers and links before you share information or send money.">
+  <meta name="api-base" content="">
+  <title>First Contact Check | Investigate suspicious contact</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="landing.css">
+  <link rel="stylesheet" href="story.css">
+  <link rel="stylesheet" href="footer.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap topbar">
+      <a class="brand" href="#home"><span class="brand-mark" data-icon="scan"></span><span>First Contact<span class="brand-accent"> Check</span></span></a>
+      <nav aria-label="Main navigation">
+        <a href="#how-it-works">How it works</a>
+        <a href="#protection">Protection</a>
+      </nav>
+      <a class="button small primary" href="#investigate">Start investigation <span data-icon="arrow"></span></a>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div id="home-view">
+      <section class="hero">
+        <div class="wrap hero-inner">
+          <p class="eyebrow hero-kicker"><span class="signal-dot"></span> FIRST-CONTACT FRAUD PREVENTION</p>
+          <h1 tabindex="-1"><span>Before you trust,</span> <em>investigate.</em></h1>
+          <div class="hero-bottom">
+            <div class="hero-copy">
+              <p class="lede">A job offer, an urgent text, a link that feels off. Compare the evidence and find out what to verify before you act.</p>
+              <div class="actions">
+                <a class="button primary" href="#investigate">Start investigation <span data-icon="arrow"></span></a>
+                <a class="button secondary" href="#samples">Try a sample <span data-icon="arrow"></span></a>
+              </div>
+              <a class="story-cue" href="#case-story"><span aria-hidden="true">&#8595;</span> Scroll through a case</a>
+            </div>
+            <img class="hero-illustration" src="assets/first-contact-illustration.webp" width="1672" height="941" alt="">
+          </div>
+        </div>
+      </section>
+      <section class="channel-strip" aria-label="Supported channels"><div class="wrap channel-row">
+        <span class="eyebrow">CHECK CONTACT FROM</span>
+        <div class="channel-window" id="channel-window">
+          <div class="channel-track">
+            <ul class="channel-list" role="list">
+              <li><i data-icon="message"></i> WhatsApp</li><li><i data-icon="mail"></i> Email</li><li><i data-icon="phone"></i> Calls</li><li><i data-icon="message"></i> SMS</li><li><i data-icon="globe"></i> Websites</li><li><i data-icon="megaphone"></i> Ads</li><li><i data-icon="video"></i> Video calls</li>
+            </ul>
+          </div>
+        </div>
+        <button id="channel-motion" class="channel-motion" type="button" aria-label="Pause channel animation" aria-controls="channel-window" hidden><span data-icon="pause"></span></button>
+      </div></section>
+
+      <section id="case-story" class="case-story" aria-labelledby="featured-case-title" tabindex="-1">
+        <h2 id="featured-case-title" class="story-sr-only">A fictional recruitment investigation</h2>
+        <div class="story-stage">
+          <div class="story-slides">
+            <article class="story-scene story-scene-message" data-story-scene aria-labelledby="story-message-title">
+              <img class="story-backdrop" src="assets/story-contact.webp" alt="" loading="lazy">
+              <div class="wrap story-scene-inner">
+                <div class="story-copy">
+                  <p class="eyebrow">01 / The message</p>
+                  <h3 id="story-message-title">It starts with<br>a job offer.</h3>
+                  <p>A recruiter claiming to represent Northwind Talent offers a junior analyst role at &#8377;12 lakh per year.</p>
+                </div>
+                <div class="story-foreground" aria-hidden="true">
+                  <div class="story-message">
+                    <div class="story-message-top"><span data-icon="message"></span><span><strong>Northwind Talent</strong><small>Recruiter message</small></span></div>
+                    <p>We’re hiring a junior analyst.</p>
+                    <strong class="story-amount">&#8377;12 lakh / year</strong>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="story-scene story-scene-compare" data-story-scene aria-labelledby="story-compare-title">
+              <img class="story-backdrop" src="assets/story-offer.webp" alt="" loading="lazy">
+              <div class="wrap story-scene-inner">
+                <div class="story-copy">
+                  <p class="eyebrow">02 / The offer letter</p>
+                  <h3 id="story-compare-title">The numbers<br>don’t match.</h3>
+                  <p>The written offer lists &#8377;8 lakh for the same role. Ask official HR which amount, if either, is correct.</p>
+                </div>
+                <div class="story-foreground story-documents" aria-hidden="true">
+                  <div class="story-paper"><span data-icon="message"></span><small>Recruiter message</small><strong>&#8377;12 lakh</strong></div>
+                  <div class="story-paper"><span data-icon="file"></span><small>Offer letter</small><strong>&#8377;8 lakh</strong></div>
+                  <span class="story-stamp">Salary mismatch</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="story-scene story-scene-fee" data-story-scene aria-labelledby="story-fee-title">
+              <img class="story-backdrop" src="assets/evidence-desk.webp" alt="" loading="lazy">
+              <div class="wrap story-scene-inner">
+                <div class="story-copy">
+                  <p class="eyebrow">03 / The follow-up</p>
+                  <h3 id="story-fee-title">Then comes<br>the fee.</h3>
+                  <p>The sender asks for &#8377;2,999 before giving a joining date. Pause before sending any money.</p>
+                </div>
+                <div class="story-foreground" aria-hidden="true">
+                  <div class="story-receipt"><span data-icon="wallet"></span><small>Joining registration fee</small><strong>&#8377;2,999</strong><p>Requested before joining</p></div>
+                </div>
+              </div>
+            </article>
+
+            <article class="story-scene story-scene-verify" data-story-scene aria-labelledby="story-verify-title">
+              <img class="story-backdrop" src="assets/story-verify.webp" alt="" loading="lazy">
+              <div class="wrap story-scene-inner">
+                <div class="story-copy">
+                  <p class="eyebrow">04 / The next move</p>
+                  <h3 id="story-verify-title">Verify before<br>you act.</h3>
+                  <p>Find the company’s official contact details yourself. Ask HR to confirm the vacancy, the recruiter, and the fee policy.</p>
+                  <a class="story-sample" href="#samples">Explore the sample cases <span data-icon="arrow"></span></a>
+                </div>
+                <div class="story-foreground" aria-hidden="true">
+                  <div class="story-verification">
+                    <span class="story-verification-icon" data-icon="shield"></span><strong>Official HR</strong><small>Confirm independently</small>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <div class="story-intro wrap">
+            <span class="story-chapter-label">Fictional recruitment case</span>
+            <a href="#how-it-works" class="story-skip">Skip story <span data-icon="arrow"></span></a>
+          </div>
+          <div class="story-navigation wrap" role="group" aria-label="Story navigation">
+            <span id="story-count" class="story-count" aria-hidden="true">01 / 04</span>
+            <span class="story-progress" aria-hidden="true"><span class="story-progress-fill"></span></span>
+            <div class="story-buttons">
+              <button type="button" class="story-button" id="story-prev" aria-label="Previous chapter" aria-disabled="true"><span aria-hidden="true">&#8593;</span></button>
+              <button type="button" class="story-button" id="story-next" aria-label="Next chapter"><span aria-hidden="true">&#8595;</span></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="how-it-works" class="wrap section-pad editorial-workflow" tabindex="-1">
+        <div class="editorial-heading">
+          <p class="eyebrow">HOW IT WORKS</p>
+          <h2>Follow the evidence.</h2>
+        </div>
+        <div class="feature-list">
+          <article class="feature"><span class="feature-icon" data-icon="upload"></span><h3>Add what you received</h3><p>Paste a message or link, or add screenshots and documents from the same contact.</p></article>
+          <article class="feature"><span class="feature-icon" data-icon="compare"></span><h3>Compare the evidence</h3><p>See which details disagree, where the warning signs come from, and which claims still need checking.</p></article>
+          <article class="feature"><span class="feature-icon" data-icon="shield"></span><h3>Verify before acting</h3><p>Get a plain-English risk assessment and steps you can take through official channels.</p></article>
+        </div>
+      </section>
+      <section id="samples" class="sample-section" tabindex="-1"><div class="wrap section-pad">
+        <div class="editorial-heading">
+          <p class="eyebrow">FICTIONAL CASE LIBRARY</p><h2>Walk through a case.</h2><p class="muted">Explore prepared evidence and findings from common first-contact scams.</p>
+        </div>
+        <div id="sample-library" class="sample-grid"></div>
+      </div></section>
+      <section id="privacy" class="wrap section-pad privacy-section" tabindex="-1">
+        <span class="feature-icon" data-icon="lock"></span><div><h2>Share only what’s needed.</h2><p>Remove passwords, one-time codes, and full ID or banking details from your evidence. Submitted evidence may be processed by an external AI provider.</p></div>
+        <a class="button secondary" href="#protection">Open protection centre <span data-icon="arrow"></span></a>
+      </section>
+    </div>
+
+    <section id="investigate-view" class="wrap workspace section-pad" hidden>
+      <a href="#home" class="back-link"><span data-icon="back"></span> Home</a>
+      <h1 tabindex="-1">Start an investigation</h1>
+      <p class="lede">Add evidence from one suspicious contact. You can include more than one item.</p>
+      <div class="work-grid">
+        <form id="investigation-form" class="panel" novalidate>
+          <h2>Contact &amp; evidence</h2>
+          <label for="channel">Where did they contact you?</label>
+          <select id="channel" name="channel" required><option value="">Select a channel</option><option value="phone_call">Phone call</option><option value="sms">SMS</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="website">Website</option><option value="advertisement">Advertisement</option><option value="video_call">Video call</option></select>
+          <label for="message">Message or transcript <span class="optional">Optional</span></label>
+          <textarea id="message" name="text" rows="5" maxlength="60000" placeholder="Paste the message or describe what the sender asked you to do."></textarea>
+          <div class="actions privacy-tools"><button type="button" class="button small secondary" id="redact-text">Redact sensitive text</button><span id="redact-status" class="muted" role="status"></span></div>
+          <label for="url">Link from the sender <span class="optional">Optional</span></label>
+          <div class="input-action"><input id="url" name="url" type="text" inputmode="url" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="https://example.com"><button id="inspect-url" class="button secondary" type="button">Inspect link</button></div>
+          <div id="url-result" class="inline-result" role="status" hidden></div>
+          <p id="file-label">Screenshots, documents or audio <span class="optional">Optional</span></p>
+          <div id="drop-zone" class="drop-zone">
+            <span class="feature-icon" data-icon="upload"></span><span>Drag files here or <label for="files" class="browse-label">browse files</label></span>
+            <small id="file-formats">PNG, JPEG, WebP, PDF, TXT, MP3, WAV or M4A · Up to 5 files, 10 MB each, 14 MB combined</small>
+            <input id="files" class="file-input" name="files" type="file" accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,.mp3,.wav,.m4a" multiple aria-labelledby="file-label" aria-describedby="file-formats file-error">
+          </div>
+          <p id="file-error" class="error" role="status"></p><ul id="file-list" class="file-list" aria-label="Selected evidence"></ul>
+          <div class="notice"><span data-icon="lock"></span><p>Remove passwords, OTPs, and full ID or bank details. Evidence may be sent to an external AI provider for analysis.</p></div>
+          <label class="check-row"><input type="checkbox" id="privacy-check" required> <span>I’ve reviewed my evidence for sensitive information.</span></label>
+          <p id="form-error" class="error" role="alert"></p>
+          <div class="actions"><button class="button primary" id="analyse" type="submit">Analyse evidence <span data-icon="arrow"></span></button><a class="button secondary" href="#samples">Try a sample</a></div>
+          <div id="analysis-progress" class="progress-status" role="status" hidden><progress aria-label="Investigation in progress"></progress><span id="progress-label"></span></div>
+        </form>
+        <aside class="panel workspace-aside"><span class="feature-icon" data-icon="layers"></span><h2>What to include</h2><ul><li>The sender’s message or a screenshot</li><li>Any attached offer letters or payment requests</li><li>Links and the name the sender claimed to represent</li></ul><p>Adding related evidence helps uncover conflicting details.</p><a href="#protection">Already sent money or credentials? <span data-icon="arrow"></span></a></aside>
+      </div>
+    </section>
+
+    <section id="results-view" class="wrap workspace section-pad" hidden>
+      <div class="result-header"><div><a href="#investigate" class="back-link"><span data-icon="back"></span> Investigation workspace</a><h1 tabindex="-1">Investigation results</h1></div><a href="#investigate" class="button secondary" id="new-investigation">New investigation <span data-icon="plus"></span></a></div>
+      <div id="results-content"></div>
+    </section>
+
+    <section id="protection-view" class="wrap workspace section-pad" hidden>
+      <a href="#home" class="back-link"><span data-icon="back"></span> Home</a>
+      <h1 tabindex="-1">Protection centre</h1><p class="lede">Practical steps for a suspicious contact or a suspected loss.</p>
+      <div class="protection-grid">
+        <article class="panel"><span class="feature-icon" data-icon="shield"></span><h2>Still deciding what to do?</h2><ul class="plain-list"><li>Stop and avoid sending money, sharing codes, or installing apps.</li><li>Find the organisation’s official website or contact number independently.</li><li>Keep a copy of the messages and ask someone you trust for a second opinion.</li></ul><a class="button secondary" href="#investigate">Investigate the contact <span data-icon="arrow"></span></a></article>
+        <article class="panel"><span class="feature-icon" data-icon="alert"></span><h2>Already shared money or data?</h2><ul class="plain-list"><li>Contact your bank or payment provider using its official number.</li><li>Change any exposed passwords using the official app or website.</li><li>Preserve transaction references, screenshots and sender details.</li></ul><button id="urgent-open" class="button primary" type="button">Open urgent safety steps</button></article>
+        <article class="panel"><span class="feature-icon" data-icon="file"></span><h2>Report cyber fraud in India</h2><p>For financial cyber fraud, call <a href="tel:1930">1930</a>. You can also file a report on the National Cyber Crime Reporting Portal.</p><a class="button secondary" href="https://cybercrime.gov.in/" target="_blank" rel="noopener noreferrer">Open official reporting portal <span data-icon="external"></span></a></article>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <img class="footer-landscape" src="assets/footer-landscape.webp" alt="" width="2172" height="724" loading="lazy">
+    <div class="wrap footer-content">
+      <div class="footer-intro">
+        <a class="brand" href="#home"><span class="brand-mark" data-icon="scan"></span> First Contact Check</a>
+        <p>Check suspicious messages, job offers, and links before you act.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer navigation">
+        <div>
+          <h2>Investigate</h2>
+          <ul><li><a href="#investigate">Start an investigation</a></li><li><a href="#samples">Try a sample</a></li></ul>
+        </div>
+        <div>
+          <h2>Learn</h2>
+          <ul><li><a href="#how-it-works">How it works</a></li><li><a href="#case-story">Follow a case</a></li></ul>
+        </div>
+        <div>
+          <h2>Stay safe</h2>
+          <ul><li><a href="#protection">Protection centre</a></li><li><a href="#privacy">Evidence privacy</a></li></ul>
+        </div>
+      </nav>
+    </div>
+    <div class="wrap footer-bottom">
+      <p>&copy; 2026 First Contact Check</p>
+      <div class="footer-controls"><button id="accessibility-mode" type="button" class="button small secondary" aria-pressed="false">Accessible view</button><button type="button" id="footer-top" class="footer-top">Back to top <span aria-hidden="true">&#8593;</span></button></div>
+    </div>
+  </footer>
+
+  <dialog id="preview-dialog" aria-labelledby="preview-title"><div class="dialog-top"><h2 id="preview-title">Evidence preview</h2><form method="dialog"><button class="button secondary small">Close</button></form></div><div id="preview-content"></div></dialog>
+  <dialog id="urgent-dialog" aria-labelledby="urgent-title"><div class="dialog-top"><h2 id="urgent-title">Urgent safety steps</h2><form method="dialog"><button class="button secondary small">Close</button></form></div><ol class="plain-list"><li>End the conversation. Don’t approve payments or share any further information.</li><li>If money was sent, contact your bank immediately through its official phone number. For financial cyber fraud in India, call <a href="tel:1930">1930</a>.</li><li>Save transaction references and screenshots. Ask someone you trust for help if you need it.</li></ol><div class="cooling-off"><p>If you’re being pressured to respond, take a minute to pause.</p><div class="actions"><button id="pause-button" class="button secondary small" type="button">Start 1-minute pause</button><span id="pause-time" role="timer" aria-label="Time remaining"></span></div><p id="pause-status" role="status"></p></div></dialog>
+</body>
+</html>
