@@ -21,7 +21,7 @@ The Blueprint selects a free web service and requires an explicit redeploy after
 
 ## Public GitHub handoff
 
-This checkout is a committed Git repository. Connect it to the project owner's public GitHub repository and publish the reviewed integration branch as the release branch for the Blueprint. No remote is assumed by the configuration. Verify the intended owner and repository before publishing. Keep local `.env` files, model weights, downloaded datasets, private evidence and service secrets outside Git. Include the root README and feature status report in the release.
+Use the `main` branch of the [public Quad Hackathon repository](https://github.com/TejashRajuKV/Quad_Hackathon) when configuring the Blueprint. Keep local `.env` files, model weights, downloaded datasets, private evidence and service secrets outside Git. The root README and feature status report belong in the release.
 
 ## Release checks
 
@@ -29,7 +29,7 @@ This checkout is a committed Git repository. Connect it to the project owner's p
 2. Deploy the Blueprint and confirm that the HTTPS homepage and `/api/health` respond.
 3. Run `node backend/test/live-smoke.mjs https://YOUR_SERVICE.onrender.com`. Use the project’s public URL as the argument.
 4. In the deployed browser UI, try a fictional sample, submit generated text plus a redacted screenshot, check progress and evidence-linked results, and exercise download and reporting.
-5. Test audio and optional search grounding with a valid model and a safe synthetic case. Verify source provenance before counting a claim as independently supported.
+5. Test mixed media and optional search grounding with a valid model and a safe synthetic case. If Google Search is rate-limited, the case should complete with limited verification. Verify source provenance before counting a claim as independently supported.
 6. Record the GitHub and application URLs in the submission. The owner can post the LinkedIn summary and submit through Hack2Skill after the live checks.
 
 The process health endpoint checks that Express is serving. The credentialed smoke test checks the provider path separately. Keep a valid provider key and cover the worst-case analysis timeout in any proxy. The first response can be delayed by a cold start. If you host the UI separately, configure `api-base` and allow the exact frontend origin through `CORS_ORIGINS`.

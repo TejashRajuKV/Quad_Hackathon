@@ -63,6 +63,8 @@ renderInvestigation(result.data);
 
 Accepted channels are `phone_call`, `sms`, `whatsapp`, `email`, `website`, `advertisement` and `video_call`. Human-readable channel names are accepted. Send at least one of `text`, `url` or `files`. Limits are 60,000 text characters, a 4,096-character URL, five files, 10 MiB per file and 14 MiB of uploads combined. Supported files are UTF-8 TXT, PNG, JPEG, WebP, PDF, WAV, MP3 and M4A. Files are classified by extension and file signature, where applicable.
 
+For cases with multiple media attachments, Gemini transcribes attachments in separate, bounded requests before analyzing the combined evidence. The server retains the original evidence IDs and reports unreadable or timed-out material in the limitations.
+
 The response uses the master contract fields.
 
 | Field | Rendering guidance |
