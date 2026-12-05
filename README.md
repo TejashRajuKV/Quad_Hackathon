@@ -22,6 +22,15 @@ Recruitment fraud is the main demonstration. The guided case follows an unexpect
 
 **Try a sample** opens one of five labeled fictional cases without a Gemini key. The library covers an unexpected job offer, an urgent KYC request, an unexpected delivery fee, a routine recruitment follow-up, and a message with too little context. With the app server running, standalone URL inspection and report draft generation also work without Gemini. Live investigation and assistant questions require a server-side Gemini key.
 
+### Two-minute demo
+
+1. Open **Unexpected job offer** under **Try a sample**.
+2. In **Contradictions**, compare the recruiter message and offer letter, then follow both evidence references. Annual and monthly amounts are normalized when the pay period is stated. The comparison keeps the original excerpts visible.
+3. Open **Identity verification** to see what is still unverified, then show the questions to ask official HR.
+4. Open **Protection** for immediate steps or **Reports** to export an editable summary.
+
+Keyboard users can move between result tabs with the arrow keys. **Accessible view** in the footer increases contrast and text size and reduces decorative motion.
+
 ## Quick start
 
 Use Node.js 24 and npm to match the deployment configuration. From the repository root in PowerShell:

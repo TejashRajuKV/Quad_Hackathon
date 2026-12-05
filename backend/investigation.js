@@ -35,18 +35,37 @@ function canonical(field, value) {
   if (field === 'website') {
     try { return parseWebUrl(text).hostname.replace(/^www\.|\.$/g, ''); } catch { return text; }
   }
-  if (field === 'salary' || field === 'registration_fee') {
-    const inr = text.replace(/,/g, '').match(/^(?:₹|inr\s*|rs\.?\s*)?(\d+(?:\.\d+)?)\s*(lpa|lakhs?|lacs?|k)?(?:\s*(per annum|per year|annually|\/year|per month|\/month))?$/);
+  if (field === 'registration_fee') {
+    const inr = text.replace(/,/g, '').match(/^(?:₹|inr\s*|rs\.?\s*)?(\d+(?:\.\d+)?)\s*(lpa|lakhs?|lacs?|k)?(?:\s*(?:per annum|per year|annually|\/year|per month|\/month))?$/);
     if (inr) {
-      const [, number, unit = '', period = ''] = inr;
-      const amount = Number(number) * (unit.startsWith('l') ? 100000 : unit === 'k' ? 1000 : 1);
-      if (field === 'registration_fee') return String(amount);
-      if (/month/.test(period)) return 'annual:' + amount * 12;
-      if (unit === 'lpa' || period) return 'annual:' + amount;
-      return 'unspecified:' + amount;
+      const [, number, unit = ''] = inr;
+      return String(Number(number) * (unit.startsWith('l') ? 100000 : unit === 'k' ? 1000 : 1));
     }
   }
   return text.replace(/[.!]+$/, '');
+}
+
+function annualSalary({ value, excerpt }) {
+  const text = normalized(value);
+  const amountText = text.replace(/^(?:(?:annual|monthly|yearly)\s+)?(?:salary|compensation|pay|ctc)\s*(?:[:=]\s*|is\s+)?/, '')
+    .replace(/,/g, '').replace(/[.!]+$/, '').trim();
+  const amount = amountText.match(/^(?:₹\s*|inr\s*|rs\.?\s*)?(\d+(?:\.\d+)?)\s*(lpa|lakhs?|lacs?|k)?\s*(per annum|per year|annual(?:ly)?|yearly|\/year|per month|monthly|\/month)?$/);
+  if (!amount) return null;
+  const [, number, unit = '', statedPeriod] = amount;
+  const rupees = Number(number) * (unit.startsWith('l') ? 100000 : unit === 'k' ? 1000 : 1);
+  if (!Number.isFinite(rupees)) return null;
+  if (unit === 'lpa') return rupees;
+  if (statedPeriod) return /month/.test(statedPeriod) ? rupees * 12 : rupees;
+
+  // Use the line that contains this amount and avoid inferring a period from other offer terms.
+  const lines = excerpt.split(/[\r\n;!?]+/).map(normalized);
+  const at = lines.findIndex(line => line.includes(text));
+  const heading = /^(?:annual|monthly|yearly)\s+(?:salary|compensation|pay|ctc)\s*[:=-]?$/;
+  const context = (heading.test(lines[at - 1] ?? '') ? lines[at - 1] + ' ' : '') + (lines[at] ?? text);
+  const annual = /\b(?:annual(?:ly)?|yearly|per year|per annum|lpa)\b|\/year\b/.test(context);
+  const monthly = /\b(?:monthly|per month)\b|\/month\b/.test(context);
+  if (annual === monthly) return null;
+  return monthly ? rupees * 12 : rupees;
 }
 
 function extractUrlCandidates(item) {
@@ -69,9 +88,9 @@ function compare(findings, isGrounded) {
   const results = [];
   for (const { a, b, explanation, verificationStep } of findings) {
     if (a.evidenceId === b.evidenceId || a.field !== b.field || !isGrounded(a) || !isGrounded(b)) continue;
-    const x = canonical(a.field, a.value);
-    const y = canonical(b.field, b.value);
-    if (x === y || a.field === 'salary' && [x, y].some((value) => value.startsWith('unspecified:'))) continue;
+    const x = a.field === 'salary' ? annualSalary(a) : canonical(a.field, a.value);
+    const y = b.field === 'salary' ? annualSalary(b) : canonical(b.field, b.value);
+    if (x == null || y == null || x === y) continue;
     const key = JSON.stringify([a.field, ...[a.evidenceId + ':' + x, b.evidenceId + ':' + y].sort()]);
     if (seen.has(key)) continue;
     seen.add(key);

@@ -34,7 +34,7 @@ Integration QA and deployment preparation on December 5, 2026. Feature IDs follo
 | F26 | P1 | Official contact comparison | Limited. Known domains and a small directory of cited contacts are available. |
 | F27 | P0 | Missing evidence | Integrated. Shows context needed for stronger verification. |
 | F28 | P1 | Recruitment process validation | Integrated. Reviews vacancy, fees and offer consistency. |
-| F29 | P0 | Cross-document contradictions | Provider. Chrome-to-Express test covers conflicting salary across pasted and uploaded evidence. |
+| F29 | P0 | Cross-document contradictions | Provider. Chrome-to-Express testing covers conflicting salaries. Backend regression coverage checks lakh amounts with pay periods in surrounding text, equivalent annual and monthly amounts, and ambiguous periods. |
 | F30 | P1 | Fraud evidence graph | Integrated. Rendered evidence and entities link to the supporting items. |
 | F31 | P1 | AI Fraud Court | Provider. Investigator, Defender and Judge output is advisory. |
 | F32 | P0 | Risk breakdown | Integrated. The six dimension scores and the overall index are heuristics. |

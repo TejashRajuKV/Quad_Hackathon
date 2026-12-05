@@ -44,14 +44,20 @@ function evidenceSection(data) {
       const excerpts = flags.filter(flag => flag.evidenceId === item.id && typeof flag.excerpt === 'string' && flag.excerpt).map(flag => flag.excerpt);
       let text = typeof item.extractedText === 'string' ? item.extractedText : '';
       const parts = [];
-      while (text) {
-        const matches = excerpts.map(excerpt => ({ excerpt, index: text.indexOf(excerpt) })).filter(match => match.index >= 0);
-        matches.sort((a, b) => a.index - b.index || b.excerpt.length - a.excerpt.length);
-        const match = matches[0];
-        if (!match) { parts.push(text); break; }
+      // Preserve the complete excerpt without creating thousands of elements for repeated short flags.
+      for (let count = 0; text && count < 40; count++) {
+        let match;
+        for (const excerpt of excerpts) {
+          const index = text.indexOf(excerpt);
+          if (index >= 0 && (!match || index < match.index || index === match.index && excerpt.length > match.excerpt.length)) {
+            match = { excerpt, index };
+          }
+        }
+        if (!match) break;
         parts.push(text.slice(0, match.index), h('mark', {}, match.excerpt));
         text = text.slice(match.index + match.excerpt.length);
       }
+      if (text) parts.push(text);
       return h('article', { class: 'subcard' }, h('h3', {}, item.name ?? (human(item.type) || 'Evidence item')),
         parts.length ? h('p', { class: 'excerpt' }, parts) : empty('No text was extracted for this item.'),
         reliability.has(item.id) ? empty(reliability.get(item.id)) : null);
@@ -152,8 +158,10 @@ function contradictions(data) {
   const side = (item, key) => {
     const source = evidence.get(item[`evidence${key}`]);
     const excerpt = item[`excerpt${key}`] ?? item[`supportingExcerpt${key}`] ?? source?.extractedText;
-    return h('div', { class: 'comparison-side' }, h('small', {}, source?.name ?? item[`evidence${key}`] ?? `Evidence ${key}`),
-      h('strong', {}, item[`value${key}`] ?? 'Value unavailable'), excerpt ? h('blockquote', {}, excerpt) : null);
+    return h('div', { class: 'comparison-side', role: 'group',
+      'aria-label': `Evidence ${key}: ${source?.name ?? item[`evidence${key}`] ?? 'Unnamed source'}` },
+    h('small', {}, source?.name ?? item[`evidence${key}`] ?? `Evidence ${key}`),
+    h('strong', {}, item[`value${key}`] ?? 'Value unavailable'), excerpt ? h('blockquote', {}, excerpt) : null);
   };
   return [card('Contradiction centre', items.length ? h('div', { class: 'stack' }, items.map(item => h('article', { class: 'subcard' },
     h('div', { class: 'item-heading' }, h('h3', {}, item.field ?? 'Conflicting detail'), item.severity ? badge(item.severity) : null),

@@ -218,6 +218,22 @@ test('screenshot payload uses inline bytes and evidence references remain stable
   assert.equal(data.verdict, 'high_risk');
 });
 
+test('salary comparisons use the surrounding pay period and skip ambiguous amounts', async (t) => {
+  const annual = { field: 'salary', evidenceId: 'e1', value: '₹12 lakh', excerpt: 'Annual salary: ₹12 lakh.' };
+  const lower = { field: 'salary', evidenceId: 'e2', value: '₹8 lakh', excerpt: 'Annual salary:\n₹8 lakh.' };
+  const monthly = { field: 'salary', evidenceId: 'e2', value: '₹1,00,000', excerpt: 'Monthly salary: ₹1,00,000.' };
+  const unknown = { field: 'salary', evidenceId: 'e2', value: '₹9 lakh', excerpt: 'Expected salary: ₹9 lakh.' };
+  const ambiguous = { field: 'salary', evidenceId: 'e2', value: '₹7 lakh', excerpt: 'Monthly or annual salary: ₹7 lakh.' };
+  const comparisons = [lower, monthly, unknown, ambiguous].map(b => ({ a: annual, b,
+    explanation: 'Compare compensation for the same vacancy.', verificationStep: 'Ask official HR.' }));
+  const base = await start(t, { gemini: fixture({ ...blank(), scamType: 'recruitment_fraud', comparisons }) });
+  const response = await fetch(base + '/api/analyze', multipart({ channel: 'email', text: annual.excerpt },
+    [[new Blob([[lower, monthly, unknown, ambiguous].map(fact => fact.excerpt).join('\n')]), 'offer.txt']]));
+  const { data } = await response.json();
+  assert.deepEqual(data.contradictions.map(({ valueA, valueB, excerptA, excerptB }) => ({ valueA, valueB, excerptA, excerptB })),
+    [{ valueA: annual.value, valueB: lower.value, excerptA: annual.excerpt, excerptB: lower.excerpt }]);
+});
+
 test('PDF and M4A uploads send the canonical inline media types', async (t) => {
   const requests = [];
   const gemini = createGemini({ apiKey: 'test-credential', search: false, fetcher: async (_url, options) => {
