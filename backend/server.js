@@ -1,9 +1,10 @@
 import express from 'express';
 import multer from 'multer';
 import { z } from 'zod';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
 import { ApiError, invalid, tooLarge } from './errors.js';
 import { MAX_BYTES, MAX_FILES, MB, prepareEvidence } from './evidence.js';
 import { createGemini } from './gemini.js';
@@ -261,7 +262,12 @@ export function createApp({
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const envPath = fileURLToPath(new URL('./.env', import.meta.url));
-  if (existsSync(envPath)) process.loadEnvFile(envPath);
+  if (existsSync(envPath)) {
+    const localKey = process.env.NODE_ENV === 'production'
+      ? null : parseEnv(readFileSync(envPath, 'utf8')).GEMINI_API_KEY;
+    process.loadEnvFile(envPath);
+    if (localKey?.trim() && process.env.NODE_ENV !== 'production') process.env.GEMINI_API_KEY = localKey;
+  }
   const port = Number(process.env.PORT || 3000);
   const server = createApp().listen(port, () => console.log('First Contact Check API listening on port ' + server.address().port));
   server.requestTimeout = 30000;

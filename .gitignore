@@ -1,0 +1,12 @@
+# Local credentials and deployment state
+.env
+.env.*
+!.env.example
+.vercel/
+
+# Dependencies, private data and generated artifacts
+node_modules/
+.venv/
+__pycache__/
+coverage/
+.datasets/

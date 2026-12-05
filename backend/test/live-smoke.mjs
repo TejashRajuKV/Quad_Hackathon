@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 const base = new URL(process.argv[2] ?? 'http://localhost:3000/');
 const origin = base.origin;
 const request = (path, options) => fetch(new URL(path, origin), {
-  signal: AbortSignal.timeout(150000), ...options
+  signal: AbortSignal.timeout(180000), ...options
 });
 const page = await request('/');
 assert.equal(page.ok, true);

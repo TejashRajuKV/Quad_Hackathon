@@ -15,13 +15,13 @@ npm start
 ```
 
 Verify with `curl.exe http://localhost:3000/api/health`. Run `npm test` to exercise the API with a mocked Gemini provider and real HTTP requests.
-Environment variables already set in the shell take precedence over `.env`. Replace an invalid inherited key or clear it so the valid local value can load.
+On local startup, a nonempty `GEMINI_API_KEY` in `backend/.env` takes precedence over an old shell key. Production uses the host environment first. Other pre-set environment variables take precedence over the file.
 
 | Setting | Purpose |
 | --- | --- |
 | `GEMINI_API_KEY` | Required for analysis and assistant calls. Health, URL inspection and report drafts are independent. |
 | `GEMINI_MODEL` | Defaults to `gemini-3.6-flash`. Choose a model that the configured key can access and that accepts text, image, PDF and audio with structured output. |
-| `GEMINI_TIMEOUT_MS` | 35,000 ms per model call by default. The backend retries invalid JSON once. |
+| `GEMINI_TIMEOUT_MS` | 55,000 ms per analysis or assistant call by default, capped at 65,000 ms. Invalid JSON can be retried once. Optional search is capped separately at 15,000 ms. |
 | `GEMINI_SEARCH` | Set to `true` to enable optional Google Search grounding for a single eligible organization name. The backend sends that name in a separate request. |
 | `PORT` | Defaults to 3000. |
 | `SERVE_FRONTEND` | Set to `true` to serve the sibling `frontend` directory at the same origin as the API. |

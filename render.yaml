@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: first-contact-check
+    runtime: node
+    plan: free
+    autoDeployTrigger: "off"
+    buildCommand: npm --prefix backend ci
+    startCommand: npm --prefix backend start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 24.16.0
+      - key: NODE_ENV
+        value: production
+      - key: SERVE_FRONTEND
+        value: "true"
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_SEARCH
+        value: "false"

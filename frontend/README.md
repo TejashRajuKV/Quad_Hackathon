@@ -24,4 +24,4 @@ The results show recruitment stages, evidence reliability, verification question
 
 ## Interaction tests
 
-Run `node frontend/tests/browser.mjs` from the repository root with Node.js 24 and Chrome or Chromium installed. Set `CHROME_PATH` if the browser lives outside the default path. The test starts a loopback server and a temporary headless browser profile, then exercises the fictional case library and sends real HTTP requests to a contract fixture. It needs neither an internet connection nor a Gemini key.
+Run `node frontend/tests/browser.mjs` from the repository root after installing backend dependencies. The suite launches the real Express service and Chrome, then checks fictional samples and the actual multipart, link, analysis, assistant and report routes. Only Gemini's network transport is replaced during the test. Set `CHROME_PATH` if Chrome or Chromium lives outside the default path. The suite does not need a Gemini key.
