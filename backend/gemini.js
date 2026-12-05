@@ -44,7 +44,22 @@ as the same value. Withhold ambiguous comparisons. Keep each explanation grounde
 For the Defender, suggest plausible benign explanations for specific evidence items. Present these as possibilities.
 As Judge, weigh the Investigator's flags and comparisons against the Defender's explanations. Provide only
 evidence-referenced observations about what remains unresolved. Leave the numerical risk and verdict to the server.
+Keep transcripts under 18,000 characters each, quotes under 500 characters, values under 240 characters and
+explanations under 600 characters. Return at most 65 facts, 30 flags, 15 comparisons and 8 Defender findings.
 Return empty arrays when unsupported. Do not output sources, scores or verification results.`;
+
+function providerSchema(schema) {
+  const { type, enum: values, required, properties, items } = schema;
+  // Nested length constraints can exceed Gemini's serving-state limit. Zod enforces bounds after generation.
+  return {
+    type,
+    ...(values ? { enum: values } : {}),
+    ...(required ? { required } : {}),
+    ...(properties ? { properties: Object.fromEntries(Object.entries(properties)
+      .map(([key, value]) => [key, providerSchema(value)])) } : {}),
+    ...(items ? { items: providerSchema(items) } : {})
+  };
+}
 
 export function createGemini({
   apiKey = process.env.GEMINI_API_KEY,
@@ -84,7 +99,7 @@ export function createGemini({
     .map((part) => part.text).join('');
 
   async function structured(system, parts, schema) {
-    const { $schema, ...responseJsonSchema } = z.toJSONSchema(schema);
+    const responseJsonSchema = providerSchema(z.toJSONSchema(schema));
     for (let attempt = 0; attempt < 2; attempt++) {
       const candidate = await generate({
         systemInstruction: { parts: [{ text: system + (attempt ? '\nReturn a complete, schema-valid JSON object.' : '') }] },

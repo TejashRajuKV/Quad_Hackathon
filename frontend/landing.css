@@ -7,8 +7,9 @@
   background: #fff;
 }
 
+body:has(#home-view:not([hidden])) { --landing-header-height: 66px; }
 body:has(#home-view:not([hidden])) .site-header { border-color: #e5e3dc; }
-body:has(#home-view:not([hidden])) .topbar { min-height: 66px; }
+body:has(#home-view:not([hidden])) .topbar { min-height: var(--landing-header-height); }
 body:has(#home-view:not([hidden])) .topbar .button.primary {
   background: #214cc0;
   color: #fff;
@@ -17,7 +18,12 @@ body:has(#home-view:not([hidden])) .topbar .button.primary {
 }
 body:has(#home-view:not([hidden])) .topbar .button.primary:hover { background: #153788; }
 
-.hero { padding-block: clamp(32px, 5vw, 73px) clamp(22px, 4vw, 56px); }
+.home-opening {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-block-size: calc(100svh - var(--landing-header-height) - 1px);
+}
+.hero { display: grid; align-items: center; padding-block: clamp(32px, 5vw, 73px) clamp(22px, 4vw, 56px); }
 .hero-kicker { display: flex; align-items: center; gap: 9px; }
 .hero-kicker { color: var(--editorial-blue); }
 .hero h1 {

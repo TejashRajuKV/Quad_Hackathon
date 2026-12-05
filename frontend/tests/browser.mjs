@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { access, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { dirname, extname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { sampleResult } from '../fixtures/examples.js';
+import { fileURLToPath } from 'node:url';
+import { createApp } from '../../backend/server.js';
+import { createGemini } from '../../backend/gemini.js';
 
 const chrome = process.env.CHROME_PATH ?? (process.platform === 'win32'
   ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/chromium');
@@ -15,63 +16,40 @@ const temporaryRoot = await realpath(tmpdir());
 const profile = await mkdtemp(join(temporaryRoot, 'fcc-browser-'));
 let attempts = 0;
 let submitted;
-let inspected;
 let asked;
-let drafted;
-const types = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.webp': 'image/webp' };
-const server = createServer(async (req, res) => {
-  const path = new URL(req.url, 'http://localhost').pathname;
-  if (['/api/analyze', '/api/check-url', '/api/assistant', '/api/report'].includes(path)) {
-    try {
-      assert.equal(req.method, 'POST');
-      const chunks = [];
-      for await (const chunk of req) chunks.push(chunk);
-      const body = Buffer.concat(chunks);
-      res.setHeader('Content-Type', 'application/json');
-      if (path.endsWith('check-url')) {
-        inspected = JSON.parse(body);
-        res.end(JSON.stringify({ success: true, data: { hostname: 'check.example', verdict: 'insufficient_evidence', indicators: [] } }));
-      } else if (path.endsWith('assistant')) {
-        asked = JSON.parse(body);
-        res.end(JSON.stringify({ success: true, data: { answer: 'Ask the published hiring team to confirm the vacancy.' } }));
-      } else if (path.endsWith('report')) {
-        drafted = JSON.parse(body);
-        res.end(JSON.stringify({ success: true, data: { text: 'Help me verify this contact independently.' } }));
-      } else {
-        assert.match(req.headers['content-type'], /^multipart\/form-data; boundary=/);
-        const data = await new Response(body, { headers: { 'Content-Type': req.headers['content-type'] } }).formData();
-        submitted = [data.get('channel'), data.get('text'), data.get('url'), data.getAll('files').map(file => file.name)];
-        await delay(300);
-        if (++attempts === 1) {
-          res.statusCode = 503;
-          res.end(JSON.stringify({ success: false, error: { message: 'Test service busy.', retryable: true } }));
-        } else {
-          const sample = sampleResult('recruitment');
-          const result = { ...sample, meta: { demo: false }, evidence: [{ id: 'e1', name: 'Browser test', type: 'text', extractedText: '<img src=x onerror=alert(1)>' }], claims: [{ claim: 'Unsupported citation', sources: ['javascript:alert(1)'] }] };
-          res.setHeader('Content-Type', 'application/x-ndjson');
-          res.write(JSON.stringify({ type: 'progress', stage: 'checking_evidence' }) + '\n');
-          await delay(400);
-          res.end(JSON.stringify({ type: 'result', success: true, data: result }) + '\n');
-        }
-      }
-    } catch (error) { res.writeHead(500).end(error.message); }
-    return;
+const testMessage = 'Browser test <img src=x onerror=alert(1)> Example Company. Salary: 12 LPA. Pay the registration fee of ₹2,999.';
+const lowerSalary = 'Salary: 8 LPA.';
+const paymentQuote = 'Pay the registration fee of ₹2,999.';
+const makeCandidate = (output) => Response.json({ candidates: [{ finishReason: 'STOP',
+  content: { parts: [{ text: JSON.stringify(output) }] } }] });
+const gemini = createGemini({ apiKey: 'integration-only', search: false, fetcher: async (_url, options) => {
+  const request = JSON.parse(options.body);
+  const parts = request.contents[0].parts;
+  if (request.generationConfig.responseJsonSchema.properties.answer) {
+    asked = JSON.parse(parts[0].text);
+    return makeCandidate({ answer: 'Ask the published hiring team to confirm the vacancy.' });
   }
-  const file = path === '/' ? '/index.html' : path;
-  const type = types[extname(file)];
-  if (!type || !/^\/(?:index\.html|(?:styles|landing|story|footer)\.css|assets\/[a-z-]+\.webp|(?:js|fixtures)\/[a-z-]+\.js)$/.test(file)) {
-    res.writeHead(404).end();
-    return;
-  }
-  try {
-    const contents = await readFile(new URL(`..${file}`, import.meta.url));
-    res.writeHead(200, { 'Content-Type': `${type}; charset=utf-8` }).end(contents);
-  } catch (error) {
-    res.writeHead(error.code === 'ENOENT' ? 404 : 500).end();
-  }
-});
+  submitted = {
+    channel: JSON.parse(parts[0].text).selectedChannel,
+    items: parts.slice(1).filter(part => part.text).map(part => JSON.parse(part.text)),
+    media: parts.filter(part => part.inlineData).map(part => part.inlineData)
+  };
+  await delay(350);
+  if (++attempts === 1) return new Response(null, { status: 429 });
+  return makeCandidate({
+    scamType: 'recruitment_fraud',
+    transcripts: [{ evidenceId: 'e4', text: 'Interview details from the uploaded screenshot.' }],
+    facts: [{ evidenceId: 'e1', field: 'organization', value: 'Example Company', excerpt: 'Example Company' }],
+    flags: [{ evidenceId: 'e1', kind: 'payment_request', excerpt: paymentQuote }],
+    comparisons: [{ a: { evidenceId: 'e1', field: 'salary', value: '12 LPA', excerpt: 'Salary: 12 LPA.' },
+      b: { evidenceId: 'e3', field: 'salary', value: '8 LPA', excerpt: lowerSalary },
+      explanation: 'Two records list different salaries.', verificationStep: 'Confirm the salary through official HR.' }],
+    defense: [], judge: { balance: [] }
+  });
+} });
+const server = createApp({ gemini, frontendDirectory: fileURLToPath(new URL('../', import.meta.url)) })
+  .listen(0, '127.0.0.1');
 const listening = once(server, 'listening');
-server.listen(0, '127.0.0.1');
 await listening;
 const browser = spawn(chrome, ['--headless=new', '--no-first-run', '--disable-background-networking', '--disable-extensions', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
 const browserEnded = once(browser, 'exit');
@@ -89,6 +67,13 @@ async function until(get, description) {
 }
 
 try {
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const home = await fetch(base);
+  assert.match(home.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.equal((await fetch(base + '/api/health').then(response => response.json())).status, 'ok');
+  for (const path of ['/tests/browser.mjs', '/README.md', '/.env', '/backend/.env', '/api/unknown']) {
+    assert.equal((await fetch(base + path)).status, 404);
+  }
   const debugPort = await until(async () => {
     if (browser.exitCode != null) throw new Error(`Chrome exited with ${browser.exitCode}. ${browserLog}`);
     return (await readFile(join(profile, 'DevToolsActivePort'), 'utf8').catch(() => '')).split('\n')[0].trim();
@@ -125,8 +110,38 @@ try {
   const waitFor = expression => until(() => evaluate(expression), expression);
   await cdp('Runtime.enable');
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1380, height: 920, deviceScaleFactor: 1, mobile: false });
-  await cdp('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
+  await cdp('Page.navigate', { url: base + '/' });
   await waitFor('document.querySelectorAll("#sample-library button").length === 5');
+  await waitFor('Boolean(document.querySelector(".site-intro"))');
+  assert.equal(await evaluate('getComputedStyle(document.querySelector(".site-intro")).animationName'), 'site-intro-exit');
+  if (process.env.FCC_SCREENSHOT_DIR) {
+    await evaluate('document.querySelector(".site-intro").getAnimations({ subtree: true }).forEach(animation => { animation.pause(); animation.currentTime = 680; })');
+    const shot = await cdp('Page.captureScreenshot', { format: 'png' });
+    await writeFile(join(process.env.FCC_SCREENSHOT_DIR, 'fcc-intro.png'), Buffer.from(shot.data, 'base64'));
+  }
+  await click('.site-intro-skip');
+  assert.equal(await evaluate('document.querySelector(".site-intro") === null && document.activeElement.matches(".hero h1")'), true);
+
+  // Reloading the page in the same tab keeps the intro dismissed.
+  const homeUrl = await evaluate('location.origin + "/"');
+  async function navigateHome(suffix) {
+    await cdp('Page.navigate', { url: homeUrl + suffix });
+    await waitFor(`location.href === ${JSON.stringify(homeUrl + suffix)} && document.querySelectorAll("#sample-library button").length === 5`);
+  }
+  await navigateHome('?preview=normal');
+  assert.equal(await evaluate('document.querySelector(".site-intro") === null'), true);
+  await navigateHome('?intro=replay');
+  await waitFor('Boolean(document.querySelector(".site-intro"))');
+  await waitFor('document.querySelector(".site-intro") === null');
+
+  await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await navigateHome('?intro=replay&motion=reduce');
+  assert.equal(await evaluate('document.querySelector(".site-intro") === null'), true);
+  await cdp('Emulation.setEmulatedMedia', { features: [] });
+  await navigateHome('?intro=replay#investigate');
+  assert.equal(await evaluate('document.querySelector(".site-intro") === null && !document.getElementById("investigate-view").hidden'), true);
+  await navigateHome('');
+
   await waitFor('document.querySelector(".hero-illustration").naturalWidth > 0');
   assert.equal(await evaluate('getComputedStyle(document.querySelector(".hero h1 span")).display'), 'block');
   assert.equal(await evaluate('document.documentElement.scrollWidth === document.documentElement.clientWidth'), true);
@@ -157,6 +172,31 @@ try {
     await writeFile(join(process.env.FCC_SCREENSHOT_DIR, 'fcc-desktop.png'), Buffer.from(shot.data, 'base64'));
   }
 
+  assert.equal(await evaluate(`(() => {
+    document.querySelector('.hero [data-start-investigation]').click();
+    return Boolean(document.querySelector('.investigation-wipe')) && location.hash !== '#investigate';
+  })()`), true);
+  await waitFor('location.hash === "#investigate" && !document.querySelector("#investigate-view").hidden');
+  await waitFor('!document.querySelector(".investigation-wipe")');
+  assert.equal(await evaluate('document.activeElement.closest("#investigate-view") !== null'), true);
+  await evaluate('history.back()');
+  await waitFor('!document.querySelector("#home-view").hidden');
+
+  await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  assert.equal(await evaluate(`(() => {
+    document.querySelector('.topbar [data-start-investigation]').click();
+    return location.hash === '#investigate' && !document.querySelector('.investigation-wipe');
+  })()`), true);
+  await waitFor('!document.querySelector("#investigate-view").hidden');
+  await evaluate('history.back()');
+  await waitFor('!document.querySelector("#home-view").hidden');
+  await cdp('Emulation.setEmulatedMedia', { features: [] });
+
+  for (const [width, height, mobile] of [[1535, 958, false], [1280, 1024, false], [375, 812, true]]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
+    assert.equal(await evaluate('document.getElementById("case-story").getBoundingClientRect().top >= innerHeight - 1'), true);
+  }
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1380, height: 920, deviceScaleFactor: 1, mobile: false });
   await click('.story-cue');
   await waitFor('location.hash === "#case-story" && document.activeElement.id === "case-story"');
   await waitFor('document.querySelector("#case-story").dataset.chapter === "1"');
@@ -267,36 +307,53 @@ try {
   await evaluate(`
     const filesForTest = new DataTransfer();
     filesForTest.items.add(new File(['first'], 'one.txt', { type: 'text/plain' }));
-    filesForTest.items.add(new File(['second'], 'two.txt', { type: 'text/plain' }));
+    filesForTest.items.add(new File([${JSON.stringify(lowerSalary)}], 'two.txt', { type: 'text/plain' }));
+    const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jrbkAAAAASUVORK5CYII='), value => value.charCodeAt(0));
+    filesForTest.items.add(new File([png], 'interview.png', { type: 'image/png' }));
     filesForTest.items.add(new File(['rejected'], 'invalid.exe'));
     document.querySelector('#drop-zone').dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: filesForTest }));
   `);
-  assert.equal(await evaluate('document.querySelectorAll("#file-list li").length'), 2);
+  assert.equal(await evaluate('document.querySelectorAll("#file-list li").length'), 3);
   assert.match(await evaluate('document.querySelector("#file-error").textContent'), /invalid.exe/);
   await click('#file-list li button');
   assert.equal(await evaluate('document.querySelector("#preview-dialog").open'), true);
   await click('#preview-dialog button');
   await click('#file-list li .remove-file');
-  await evaluate('document.querySelector("#channel").value="email"; document.querySelector("#url").value="https://check.example"; document.querySelector("#message").value="Test message"');
+  await evaluate(`document.querySelector("#channel").value="email"; document.querySelector("#url").value="https://check.example"; document.querySelector("#message").value=${JSON.stringify(testMessage)}`);
   await click('#analyse');
   assert.match(await evaluate('document.querySelector("#form-error").textContent'), /privacy/);
   assert.equal(attempts, 0);
   await click('#privacy-check');
+  await evaluate('document.querySelector("#message").dispatchEvent(new Event("input", { bubbles: true }))');
+  assert.equal(await evaluate('document.querySelector("#privacy-check").checked'), false);
+  await click('#privacy-check');
   await click('#inspect-url');
   await waitFor('document.querySelector("#url-result").textContent.includes("No link indicators")');
-  assert.deepEqual(inspected, { url: 'https://check.example' });
+  assert.match(await evaluate('document.querySelector("#url-result").textContent'), /check\.example/);
   assert.equal(await evaluate('document.querySelector("#url-result").textContent.includes("null")'), false);
   await click('#analyse');
   await waitFor('!document.querySelector("#analysis-progress").hidden');
   await waitFor('document.querySelector("#form-error").textContent.includes("You can retry")');
-  assert.deepEqual(submitted, ['email', 'Test message', 'https://check.example', ['two.txt']]);
+  assert.equal(submitted.channel, 'email');
+  assert.equal(submitted.items[0].extractedText, testMessage);
+  assert.equal(submitted.items[1].extractedText, 'https://check.example');
+  assert.equal(submitted.items[2].name, 'two.txt');
+  assert.equal(submitted.items[2].extractedText, lowerSalary);
+  assert.equal(submitted.items[3].name, 'interview.png');
+  assert.equal(submitted.media[0].mimeType, 'image/png');
+  assert.ok(submitted.media[0].data.length > 0);
   await click('#analyse');
-  await waitFor('document.querySelector("#progress-label").textContent.includes("Comparing evidence")');
+  await waitFor('document.querySelector("#progress-label").textContent.includes("Evidence received")');
   await waitFor('location.hash === "#results" && document.querySelector("#panel-evidence").textContent.includes("Browser test")');
+  assert.equal(await evaluate('document.querySelector(".demo-notice") === null'), true);
+  await click('#tab-contradictions');
+  assert.match(await evaluate('document.querySelector("#panel-contradictions").innerText'), /12 LPA[\s\S]*8 LPA/);
   await click('#tab-evidence');
   assert.equal(await evaluate('document.querySelectorAll("#panel-evidence img").length'), 0);
+  assert.match(await evaluate('document.querySelector("#panel-evidence").innerText'), /Interview details from the uploaded screenshot/);
   await click('#tab-identity');
   assert.equal(await evaluate('document.querySelectorAll("#panel-identity a[href^=javascript]").length'), 0);
+  assert.match(await evaluate('document.querySelector("#panel-identity").innerText'), /sender represents[\s\S]*Unverified/i);
   await click('#tab-assistant');
   await evaluate('document.querySelector("#assistant-question").value="Could you check this? OTP is 847291"');
   await click('#panel-assistant button');
@@ -304,9 +361,8 @@ try {
   assert.equal(asked.question.includes('847291'), false);
   await click('#tab-reports');
   await evaluate('[...document.querySelectorAll("#panel-reports button")].find(button => button.textContent === "Ask a trusted person").click()');
-  await waitFor('document.querySelector("#report-summary").value.includes("Help me verify")');
-  assert.equal(drafted.reportType, 'trusted_review');
-  assert.equal(Object.hasOwn(drafted.caseContext, 'evidence'), false);
+  await waitFor('document.querySelector("#report-summary").value.includes("help me check a suspicious contact")');
+  assert.equal(await evaluate('document.querySelector("#report-summary").value.includes("Browser test")'), false);
   await click('#new-investigation');
   await waitFor('location.hash === "#investigate" && !document.querySelector("#investigate-view").hidden');
   await evaluate('document.querySelector("#message").value="OTP is 428515. Pay a fee of 2500."');
@@ -354,7 +410,7 @@ try {
   await click('#pause-button');
   assert.equal(await evaluate('document.querySelector("#pause-time").textContent'), '');
   assert.deepEqual(exceptions, []);
-  console.log('Browser checks passed: story, footer, samples, keyboard navigation, graph, attachments, consent, link check, retry, streamed progress, journey, assistant, private drafts, redaction, accessible view, and urgent protection.');
+  console.log('Browser checks passed: startup intro, story, footer, samples, keyboard navigation, graph, attachments, consent, link check, retry, streamed progress, journey, assistant, private drafts, redaction, accessible view, and urgent protection.');
 } finally {
   socket?.close();
   server.close();

@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { initializeIntro } from './intro.js';
 import { initializeCaseStory } from './story.js';
 import { renderResults } from './results.js';
 import { maskScreenshot, redactText } from './privacy.js';
@@ -25,7 +26,7 @@ function route() {
   for (const [key, element] of Object.entries(views)) element.hidden = key !== name;
   if (name === 'results' && !result) {
     $('results-content').replaceChildren(h('div', { class: 'panel empty-results' }, h('h2', {}, 'No investigation to show'),
-      h('p', {}, 'Run an investigation or open a fictional sample to see results.'), h('a', { class: 'button primary', href: '#investigate' }, 'Start investigation')));
+      h('p', {}, 'Run an investigation or open a fictional sample to see results.'), h('a', { class: 'button primary', href: '#investigate', 'data-start-investigation': '' }, 'Start investigation')));
   }
   if (name === 'home' && ['samples', 'how-it-works', 'case-story', 'privacy'].includes(hash)) {
     $(hash).focus({ preventScroll: true });
@@ -42,6 +43,40 @@ function showResult(data) {
   if (location.hash === '#results') route();
   else location.hash = 'results';
 }
+
+let startingInvestigation = false;
+document.addEventListener('click', async event => {
+  const link = event.target.closest('[data-start-investigation]');
+  if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (location.hash === link.hash || !Element.prototype.animate
+    || matchMedia('(prefers-reduced-motion: reduce)').matches
+    || document.documentElement.classList.contains('accessible-mode')) return;
+
+  event.preventDefault();
+  if (startingInvestigation) return;
+  startingInvestigation = true;
+  const origin = location.href;
+  const wipe = h('div', { class: 'investigation-wipe', 'aria-hidden': 'true' });
+  document.body.append(wipe);
+
+  try {
+    await wipe.animate(
+      [{ transform: 'translateX(-100%)' }, { transform: 'translateX(0)' }],
+      { duration: 215, easing: 'cubic-bezier(.7, 0, .25, 1)', fill: 'forwards' },
+    ).finished;
+    if (location.href !== origin) return;
+
+    history.pushState(history.state, '', link.hash);
+    route();
+    await wipe.animate(
+      [{ transform: 'translateX(0)' }, { transform: 'translateX(100%)' }],
+      { duration: 330, easing: 'cubic-bezier(.55, .05, .2, 1)', fill: 'forwards' },
+    ).finished;
+  } finally {
+    wipe.remove();
+    startingInvestigation = false;
+  }
+});
 
 window.addEventListener('hashchange', route);
 $('footer-top').addEventListener('click', () => {
@@ -191,6 +226,7 @@ function renderFiles(focusIndex) {
     const remove = h('button', { class: 'button small secondary remove-file', type: 'button', 'aria-label': `Remove ${file.name}` }, 'Remove');
     remove.addEventListener('click', () => {
       files.splice(index, 1);
+      $('privacy-check').checked = false;
       $('file-error').textContent = '';
       renderFiles(Math.min(index, files.length - 1));
     });
@@ -202,6 +238,7 @@ function renderFiles(focusIndex) {
 
 function addFiles(selected) {
   const messages = [];
+  const previousCount = files.length;
   let total = files.reduce((sum, file) => sum + file.size, 0);
   for (const file of selected) {
     if (!acceptedExtension.test(file.name) || file.size === 0) messages.push(`${file.name}: unsupported or empty file.`);
@@ -211,6 +248,7 @@ function addFiles(selected) {
     else if (total + file.size > uploadLimit) messages.push(`${file.name}: total upload exceeds 14 MB.`);
     else { files.push(file); total += file.size; }
   }
+  if (files.length !== previousCount) $('privacy-check').checked = false;
   $('file-error').textContent = messages.join(' ');
   renderFiles();
 }
@@ -283,7 +321,10 @@ function formError(message, field) {
   }
 }
 
-form.addEventListener('input', event => event.target.removeAttribute('aria-invalid'));
+form.addEventListener('input', event => {
+  event.target.removeAttribute('aria-invalid');
+  if (event.target === $('message') || event.target === $('url')) $('privacy-check').checked = false;
+});
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if ($('analyse').disabled) return;
@@ -377,3 +418,4 @@ motionButton.addEventListener('click', () => {
 paintIcons();
 route();
 initializeCaseStory();
+initializeIntro();

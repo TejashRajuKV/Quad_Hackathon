@@ -31,6 +31,13 @@ const assistantInput = z.strictObject({
   caseContext: z.record(z.string(), z.unknown())
 });
 
+const publicFrontendPath = /^(?:\/|\/index\.html|\/[a-z-]+\.css|\/assets\/[a-z0-9-]+\.(?:webp|png|jpg|jpeg|svg)|\/js\/[a-z-]+\.js|\/fixtures\/examples\.js)$/;
+const frontendPolicy = [
+  "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' blob: data:", "media-src 'self' blob:", "connect-src 'self'",
+  "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "form-action 'self'"
+].join('; ');
+
 function validated(schema, value) {
   const parsed = schema.safeParse(value);
   if (!parsed.success) throw invalid('Check the request fields and size limits.');
@@ -134,6 +141,19 @@ export function createApp({
   const generalRateLimit = limiter({ budget: 60, windowMs: 60000 });
   const aiRateLimit = limiter({ budget: 6, windowMs: 60000 });
   let activeAi = 0;
+  let activeUploads = 0;
+  function reserveUpload(_req, res, next) {
+    if (activeUploads >= 4) return next(new ApiError(503, 'SERVICE_BUSY', 'Too many investigations are in progress.', true));
+    activeUploads++;
+    function release() {
+      res.off('close', release);
+      res.off('finish', release);
+      activeUploads--;
+    }
+    res.once('close', release);
+    res.once('finish', release);
+    next();
+  }
   async function useAi(fn) {
     if (activeAi >= 4) throw new ApiError(503, 'SERVICE_BUSY', 'Too many investigations are in progress.', true);
     activeAi++;
@@ -170,7 +190,7 @@ export function createApp({
     if (!req.is('multipart/form-data')) return next(invalid('Send the investigation as multipart/form-data.'));
     if (Number(req.get('Content-Length')) > MAX_BYTES + MB) return next(tooLarge());
     next();
-  }, upload, async (req, res) => {
+  }, reserveUpload, upload, async (req, res) => {
     const input = validated(uploadInput, req.body);
     const channel = channels.get(input.channel.toLowerCase().replace(/[_-]/g, ' '));
     if (!channel) throw invalid('Select a supported communication channel.');
@@ -218,7 +238,19 @@ export function createApp({
     res.json({ success: true, data: makeReport(validated(reportRequest, req.body)) });
   });
   app.use('/api', (_req, _res, next) => next(new ApiError(404, 'NOT_FOUND', 'API endpoint not found.')));
-  if (frontendDirectory) app.use(express.static(frontendDirectory));
+  if (frontendDirectory) {
+    const frontend = express.static(frontendDirectory, {
+      setHeaders(res) {
+        res.setHeader('Content-Security-Policy', frontendPolicy);
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Referrer-Policy', 'no-referrer');
+      }
+    });
+    app.use((req, res, next) => {
+      if (!publicFrontendPath.test(req.path)) return next();
+      frontend(req, res, next);
+    });
+  }
 
   app.use((error, _req, res, _next) => {
     const failure = errorResponse(error);

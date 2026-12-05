@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="landing.css">
   <link rel="stylesheet" href="story.css">
   <link rel="stylesheet" href="footer.css">
+  <link rel="stylesheet" href="intro.css">
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
@@ -21,40 +22,42 @@
         <a href="#how-it-works">How it works</a>
         <a href="#protection">Protection</a>
       </nav>
-      <a class="button small primary" href="#investigate">Start investigation <span data-icon="arrow"></span></a>
+      <a class="button small primary" href="#investigate" data-start-investigation>Start investigation <span data-icon="arrow"></span></a>
     </div>
   </header>
 
   <main id="main" tabindex="-1">
     <div id="home-view">
-      <section class="hero">
-        <div class="wrap hero-inner">
-          <p class="eyebrow hero-kicker"><span class="signal-dot"></span> FIRST-CONTACT FRAUD PREVENTION</p>
-          <h1 tabindex="-1"><span>Before you trust,</span> <em>investigate.</em></h1>
-          <div class="hero-bottom">
-            <div class="hero-copy">
-              <p class="lede">A job offer, an urgent text, a link that feels off. Compare the evidence and find out what to verify before you act.</p>
-              <div class="actions">
-                <a class="button primary" href="#investigate">Start investigation <span data-icon="arrow"></span></a>
-                <a class="button secondary" href="#samples">Try a sample <span data-icon="arrow"></span></a>
+      <div class="home-opening">
+        <section class="hero">
+          <div class="wrap hero-inner">
+            <p class="eyebrow hero-kicker"><span class="signal-dot"></span> FIRST-CONTACT FRAUD PREVENTION</p>
+            <h1 tabindex="-1"><span>Before you trust,</span> <em>investigate.</em></h1>
+            <div class="hero-bottom">
+              <div class="hero-copy">
+                <p class="lede">A job offer, an urgent text, a link that feels off. Compare the evidence and find out what to verify before you act.</p>
+                <div class="actions">
+                  <a class="button primary" href="#investigate" data-start-investigation>Start investigation <span data-icon="arrow"></span></a>
+                  <a class="button secondary" href="#samples">Try a sample <span data-icon="arrow"></span></a>
+                </div>
+                <a class="story-cue" href="#case-story"><span aria-hidden="true">&#8595;</span> Scroll through a case</a>
               </div>
-              <a class="story-cue" href="#case-story"><span aria-hidden="true">&#8595;</span> Scroll through a case</a>
+              <img class="hero-illustration" src="assets/first-contact-illustration.webp" width="1672" height="941" alt="">
             </div>
-            <img class="hero-illustration" src="assets/first-contact-illustration.webp" width="1672" height="941" alt="">
           </div>
-        </div>
-      </section>
-      <section class="channel-strip" aria-label="Supported channels"><div class="wrap channel-row">
-        <span class="eyebrow">CHECK CONTACT FROM</span>
-        <div class="channel-window" id="channel-window">
-          <div class="channel-track">
-            <ul class="channel-list" role="list">
-              <li><i data-icon="message"></i> WhatsApp</li><li><i data-icon="mail"></i> Email</li><li><i data-icon="phone"></i> Calls</li><li><i data-icon="message"></i> SMS</li><li><i data-icon="globe"></i> Websites</li><li><i data-icon="megaphone"></i> Ads</li><li><i data-icon="video"></i> Video calls</li>
-            </ul>
+        </section>
+        <section class="channel-strip" aria-label="Supported channels"><div class="wrap channel-row">
+          <span class="eyebrow">CHECK CONTACT FROM</span>
+          <div class="channel-window" id="channel-window">
+            <div class="channel-track">
+              <ul class="channel-list" role="list">
+                <li><i data-icon="message"></i> WhatsApp</li><li><i data-icon="mail"></i> Email</li><li><i data-icon="phone"></i> Calls</li><li><i data-icon="message"></i> SMS</li><li><i data-icon="globe"></i> Websites</li><li><i data-icon="megaphone"></i> Ads</li><li><i data-icon="video"></i> Video calls</li>
+              </ul>
+            </div>
           </div>
-        </div>
-        <button id="channel-motion" class="channel-motion" type="button" aria-label="Pause channel animation" aria-controls="channel-window" hidden><span data-icon="pause"></span></button>
-      </div></section>
+          <button id="channel-motion" class="channel-motion" type="button" aria-label="Pause channel animation" aria-controls="channel-window" hidden><span data-icon="pause"></span></button>
+        </div></section>
+      </div>
 
       <section id="case-story" class="case-story" aria-labelledby="featured-case-title" tabindex="-1">
         <h2 id="featured-case-title" class="story-sr-only">A fictional recruitment investigation</h2>
@@ -166,8 +169,10 @@
 
     <section id="investigate-view" class="wrap workspace section-pad" hidden>
       <a href="#home" class="back-link"><span data-icon="back"></span> Home</a>
-      <h1 tabindex="-1">Start an investigation</h1>
-      <p class="lede">Add evidence from one suspicious contact. You can include more than one item.</p>
+      <header class="investigation-heading">
+        <h1 tabindex="-1">Start an investigation</h1>
+        <p class="lede">Add evidence from one suspicious contact. You can include more than one item.</p>
+      </header>
       <div class="work-grid">
         <form id="investigation-form" class="panel" novalidate>
           <h2>Contact &amp; evidence</h2>
@@ -192,7 +197,20 @@
           <div class="actions"><button class="button primary" id="analyse" type="submit">Analyse evidence <span data-icon="arrow"></span></button><a class="button secondary" href="#samples">Try a sample</a></div>
           <div id="analysis-progress" class="progress-status" role="status" hidden><progress aria-label="Investigation in progress"></progress><span id="progress-label"></span></div>
         </form>
-        <aside class="panel workspace-aside"><span class="feature-icon" data-icon="layers"></span><h2>What to include</h2><ul><li>The sender’s message or a screenshot</li><li>Any attached offer letters or payment requests</li><li>Links and the name the sender claimed to represent</li></ul><p>Adding related evidence helps uncover conflicting details.</p><a href="#protection">Already sent money or credentials? <span data-icon="arrow"></span></a></aside>
+        <aside class="workspace-aside">
+          <div class="panel">
+            <h2>What to include</h2>
+            <ul>
+              <li><span class="feature-icon" data-icon="message"></span><span>The sender’s message or a screenshot</span></li>
+              <li><span class="feature-icon" data-icon="file"></span><span>Any attached offer letters or payment requests</span></li>
+              <li><span class="feature-icon" data-icon="globe"></span><span>Links and the name the sender claimed to represent</span></li>
+            </ul>
+            <p>Adding related evidence helps uncover conflicting details.</p>
+          </div>
+          <div class="panel workspace-protection">
+            <a href="#protection"><span class="feature-icon" data-icon="shield"></span><span>Already sent money or credentials?</span><span data-icon="arrow"></span></a>
+          </div>
+        </aside>
       </div>
     </section>
 
@@ -221,7 +239,7 @@
       <nav class="footer-nav" aria-label="Footer navigation">
         <div>
           <h2>Investigate</h2>
-          <ul><li><a href="#investigate">Start an investigation</a></li><li><a href="#samples">Try a sample</a></li></ul>
+          <ul><li><a href="#investigate" data-start-investigation>Start an investigation</a></li><li><a href="#samples">Try a sample</a></li></ul>
         </div>
         <div>
           <h2>Learn</h2>

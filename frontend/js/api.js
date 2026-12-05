@@ -79,7 +79,7 @@ export const api = {
     if (text) body.append('text', text);
     if (url) body.append('url', url);
     for (const file of files) body.append('files', file);
-    return request('analyze', { body, onProgress });
+    return request('analyze', { body, onProgress, timeout: 150000 });
   },
   checkUrl: url => request('check-url', { body: { url }, timeout: 15000 }),
   assistant: (question, caseContext) => request('assistant', { body: { question, caseContext } }),

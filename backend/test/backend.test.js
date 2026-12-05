@@ -20,6 +20,8 @@ function fixture(response, callbacks = {}) {
       const body = JSON.parse(options.body);
       assert.equal(body.generationConfig.responseMimeType, 'application/json');
       assert.equal(body.generationConfig.responseJsonSchema.type, 'object');
+      const providerSchema = JSON.stringify(body.generationConfig.responseJsonSchema);
+      assert.doesNotMatch(providerSchema, /"(?:maxItems|maxLength|pattern|additionalProperties)":/);
       assert.match(body.systemInstruction.parts[0].text, /untrusted/);
       callbacks.request?.(body);
       return modelOutput(response);
