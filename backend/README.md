@@ -83,6 +83,24 @@ Use `caseId` as a response label. The API does not store investigations or look 
 
 Send JSON `{ "url": "https://example.com", "displayedUrl": "https://example.org" }`. `displayedUrl` is optional. Returns `hostname`, `registeredDomain`, `indicators` (`code`, `severity`, `explanation`), `verdict` and `limitations`. Inspection performs no destination lookup or visit. It cannot resolve short links, check TLS availability or identify page content.
 
+## Dataset-backed investigation features
+
+- **PhishTank reputation** adds a cited, high-severity link finding for an exact URL match in a fresh local snapshot. The API compares the normalized URL without its fragment, preserving scheme, path and query. A result of `no_match` leaves the link unverified. Empty, missing or older-than-48-hour snapshots return `unavailable`. URLs from messages, QR codes and `POST /api/check-url` all use the same local lookup. The API never sends submitted URLs to PhishTank. [Official feed documentation](https://phishtank.org/developer_info.php)
+- **EMSCAD job-ad text signal** highlights wording similar to historic fraudulent listings in advertisements or structured job ads forwarded through another channel. Ordinary recruiter messages and offer letters continue through the main investigation. [Original EMSCAD paper](https://doi.org/10.3390/fi9010006) · [Download mirror](https://huggingface.co/datasets/victor/real-or-fake-fake-jobposting-prediction)
+- **SMS Spam Collection signal** highlights wording similar to labeled SMS spam in short SMS evidence. Text signals appear in `datasetSignals.text` and in `redFlags` with `advisory: true`. They never increase the risk index. [UCI dataset](https://archive.ics.uci.edu/dataset/228/sms%2Bspam%2Bcollection)
+
+From the repository root, save the official downloads to `backend/.datasets/` with the input filenames below, then generate the artifacts:
+
+```powershell
+python python-engine/train_text_signals.py emscad backend/.datasets/emscad.csv backend/.datasets/emscad-model.json
+python python-engine/train_text_signals.py sms backend/.datasets/sms.zip backend/.datasets/sms-model.json
+node backend/build-phishtank-index.js backend/.datasets/online-valid.json.gz backend/.datasets/phishtank.json <retrieved-at-iso>
+```
+
+Pass the actual feed retrieval timestamp in ISO 8601 format in place of `<retrieved-at-iso>`. Refresh the PhishTank snapshot using an application key and the provider's download instructions. Deployment can set `PHISHTANK_INDEX`, `EMSCAD_MODEL` and `SMS_SPAM_MODEL` to absolute artifact paths. The API loads the artifacts at process startup, so restart it after an update. Without an artifact the relevant feature reports unavailable and the regular investigation continues. The artifact directory is excluded from Git. The index contains URL hashes and report IDs.
+
+The trainers deduplicate based on normalized description/message tokens and use a deterministic train, threshold-selection and held-out split. They print counts, precision and recall for the last two splits. These results measure historical text classification. The app uses the checks as secondary evidence because duplicate campaigns, dataset age and local wording can affect performance. The internship dataset is derived from EMSCAD and includes rule-generated suspicious examples. It should only be used as a labeled exercise, with source job IDs kept out of any competing split. [Internship dataset provenance](https://huggingface.co/datasets/agnialf/Internship-Job-Scam-Dataset/raw/main/README.md)
+
 ### POST /api/assistant
 
 Send JSON `{ "question": "How can I verify the recruiter?", "caseContext": { "evidence": [...] } }`. Returns `data.answer`. The backend forwards a bounded excerpt from each supplied evidence item and excludes other context fields.

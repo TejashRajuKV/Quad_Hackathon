@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { inspectUrl, officialDomainFor, parseWebUrl, siteDomain } from './url.js';
 import { inspectImageCodes, inspectUpi } from './qr.js';
+import { inspectReputation } from './dataset-signals.js';
 
 const weights = { low: 12, medium: 32, high: 64 };
 const riskAreas = ['identity', 'channel', 'link', 'financial', 'dataExposure', 'inconsistency'];
@@ -101,13 +102,14 @@ function buildGraph(evidence, entities, redFlags) {
     }
   }
   for (const flag of redFlags) {
-    nodes.push({ id: flag.id, label: flag.title, type: 'red_flag', status: 'suspicious', evidenceIds: [flag.evidenceId] });
+    nodes.push({ id: flag.id, label: flag.title, type: 'red_flag',
+      status: flag.advisory ? 'unverified' : 'suspicious', evidenceIds: [flag.evidenceId] });
     edges.push({ id: 'edge_' + (edges.length + 1), source: flag.evidenceId, target: flag.id, label: 'contains indicator' });
   }
   return { nodes, edges };
 }
 
-export async function investigate(channel, items, gemini) {
+export async function investigate(channel, items, gemini, datasets) {
   const response = await gemini.analyze(channel, items);
   const qr = await inspectImageCodes(items);
   const transcripts = new Map(response.transcripts.map(({ evidenceId, text }) => [evidenceId, text]));
@@ -163,6 +165,7 @@ export async function investigate(channel, items, gemini) {
       }
       if (urlChecks.some((entry) => entry.url === url && entry.evidenceId === item.id &&
           entry.displayedUrl === (displayed || null))) continue;
+      result = inspectReputation(result, url, datasets);
       urlChecks.push({ evidenceId: item.id, url, displayedUrl: displayed || null, ...result });
       entity('website', result.hostname, item.id);
       for (const indicator of result.indicators) {
@@ -176,20 +179,27 @@ export async function investigate(channel, items, gemini) {
       const match = inspectUpi(value);
       return match ? [{ evidenceId, ...match }] : [];
     });
-  for (const { evidenceId, type, payload, inspection } of qr.codes) {
+  for (const code of qr.codes) {
+    const { evidenceId, type, payload, inspection } = code;
     if (type === 'upi') {
       upiChecks.push({ evidenceId, ...inspection });
       entity('payment_identifier', inspection.identifier, evidenceId);
     }
     if (type !== 'url') continue;
-    urlChecks.push({ evidenceId, url: payload, displayedUrl: null, origin: 'qr', ...inspection });
+    const checked = inspectReputation(inspection, payload, datasets);
+    code.inspection = checked;
+    urlChecks.push({ evidenceId, url: payload, displayedUrl: null, origin: 'qr', ...checked });
     entity('website', inspection.hostname, evidenceId);
-    for (const indicator of inspection.indicators) {
+    for (const indicator of checked.indicators) {
       flag(indicator.code, 'link', indicator.severity, 'Suspicious QR link indicator',
         indicator.explanation, evidenceId, payload);
     }
   }
   if (urlChecks.length) limitations.push(...urlChecks[0].limitations);
+  const checkedReputation = urlChecks.some(({ reputation }) => reputation.status !== 'unavailable');
+  if (urlChecks.length) limitations.push(checkedReputation
+    ? 'PhishTank matches cover only URLs in the local snapshot. A missing match leaves the URL unverified.'
+    : 'A fresh local PhishTank snapshot was unavailable.');
   if (['unavailable', 'partial'].includes(qr.state)) limitations.push('QR decoding could not run on all uploaded images.');
   for (const entry of response.flags.filter(isGrounded)) {
     const [title, area, defaultSeverity, explanation] = rules[entry.kind];
@@ -293,6 +303,16 @@ export async function investigate(channel, items, gemini) {
         ' cross-evidence discrepancy(ies). Confirm the sender independently.'
       : 'The submitted evidence shows few warning signs. The sender’s identity still needs independent confirmation.';
   }
+  const textSignals = datasets.assessText(channel, evidence);
+  for (const finding of textSignals.findings) {
+    redFlags.push({
+      id: 'flag_' + (redFlags.length + 1), kind: finding.kind + '_text_signal', title: finding.label,
+      severity: 'low', advisory: true, evidenceId: finding.evidenceId,
+      excerpt: byId.get(finding.evidenceId).extractedText.slice(0, 180),
+      explanation: finding.explanation, source: finding.source
+    });
+  }
+  if (textSignals.findings.length) limitations.push('Text matches from historical training data are advisory and do not change the risk index.');
 
   const verificationSteps = [
     'Find the organization’s official website independently. Use its published contact details.',
@@ -306,9 +326,13 @@ export async function investigate(channel, items, gemini) {
     'Verify the sender through contact details you find independently.'
   ];
   const entities = [...entityIndex.values()];
-  const sources = verification?.sources || [];
-  if (!sources.length) limitations.push(groundingFailed
-    ? 'Independent search was unavailable.' : 'No independently sourced citation was available for this investigation.');
+  const groundingSources = verification?.sources || [];
+  if (!groundingSources.length) limitations.push(groundingFailed
+    ? 'Independent organization search was unavailable.' : 'No independent organization search citation was available.');
+  const sources = [...new Map([...groundingSources,
+    ...urlChecks.flatMap(({ reputation }) => reputation.source ? [reputation.source] : []),
+    ...textSignals.findings.map(({ source }) => source)
+  ].map((source) => [source.url, source])).values()];
   return {
     caseId: 'case_' + randomUUID(), summary, scamType: response.scamType, verdict, riskIndex, riskBreakdown,
     evidence, entities, redFlags, contradictions, claims, verificationPassport: passport,
@@ -330,13 +354,18 @@ export async function investigate(channel, items, gemini) {
       ...(contradictions.length ? ['Matching terms received through an official contact would help resolve the discrepancies.'] : [])
     ],
     verificationSteps, safetyActions, limitations, sources, urlChecks, emailDomains, upiChecks, qrCodes: qr.codes,
+    datasetSignals: { text: textSignals },
     requestedActions: [...new Set(redFlags.map(({ kind }) => kind).filter((kind) => rules[kind]))],
-    meta: { demo: false, verificationMode: sources.length ? 'grounded' : 'limited',
+    meta: { demo: false, verificationMode: groundingSources.length ? 'grounded' : 'limited',
       completedModules: ['evidence_extraction', 'deterministic_url_checks', 'contradictions', 'risk_assessment',
         'verification_passport', 'evidence_graph', 'fraud_court', 'exposure_analysis', 'upi_syntax',
         ...(['completed', 'partial'].includes(qr.state) ? ['qr_decoding'] : []),
-        ...(sources.length ? ['independent_search'] : [])],
-      unavailableModules: [...(sources.length ? [] : ['independent_search']),
+        ...(groundingSources.length ? ['independent_search'] : []),
+        ...(checkedReputation ? ['phishtank_reputation'] : []),
+        ...(textSignals.status === 'checked' ? [textSignals.kind + '_text_signal'] : [])],
+      unavailableModules: [...(groundingSources.length ? [] : ['independent_search']),
+        ...(urlChecks.length && !checkedReputation ? ['phishtank_reputation'] : []),
+        ...(textSignals.status === 'unavailable' ? [textSignals.kind + '_text_signal'] : []),
         ...(['unavailable', 'partial'].includes(qr.state) ? ['qr_decoding'] : []), 'campaign_matching'] }
   };
 }

@@ -10,6 +10,7 @@ import { createGemini } from './gemini.js';
 import { investigate } from './investigation.js';
 import { inspectUrl, parseWebUrl } from './url.js';
 import { makeReport, reportRequest } from './reports.js';
+import { createDatasetSignals, inspectReputation } from './dataset-signals.js';
 
 const channels = new Map([
   ['phone call', 'phone_call'], ['phone', 'phone_call'], ['call', 'phone_call'],
@@ -104,6 +105,7 @@ function limiter({ budget, windowMs }) {
 
 export function createApp({
   gemini = createGemini(),
+  datasets = createDatasetSignals(),
   corsOrigins = (process.env.CORS_ORIGINS || '').split(',').map((origin) => origin.trim()).filter(Boolean),
   proxyHops = Number(process.env.TRUST_PROXY_HOPS || 0)
 } = {}) {
@@ -156,13 +158,13 @@ export function createApp({
     if (input.url) parseWebUrl(input.url);
     const evidence = prepareEvidence(input, req.files);
     for (const file of req.files) delete file.buffer;
-    const data = await useAi(() => investigate(channel, evidence, gemini));
+    const data = await useAi(() => investigate(channel, evidence, gemini, datasets));
     res.json({ success: true, data });
   });
 
   app.post('/api/check-url', json, (req, res) => {
     const { url, displayedUrl } = validated(urlInput, req.body);
-    res.json({ success: true, data: inspectUrl(url, displayedUrl) });
+    res.json({ success: true, data: inspectReputation(inspectUrl(url, displayedUrl), url, datasets) });
   });
   app.post('/api/assistant', aiRateLimit, json, async (req, res) => {
     const { question, caseContext } = validated(assistantInput, req.body);

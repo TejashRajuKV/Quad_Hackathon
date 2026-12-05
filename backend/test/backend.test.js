@@ -4,6 +4,7 @@ import { createApp } from '../server.js';
 import { createGemini } from '../gemini.js';
 import { inspectUrl } from '../url.js';
 import { inspectUpi, inspectImageCodes } from '../qr.js';
+import { createDatasetSignals, urlHash } from '../dataset-signals.js';
 
 function blank() {
   return { scamType: 'unknown', facts: [], flags: [], transcripts: [], comparisons: [],
@@ -84,6 +85,51 @@ test('URL and UPI inspection handles non-default hosts, deceptive text and neutr
   assert.equal(inspectUpi('upi://pay?pa=recruiting%40test')?.identifier, 'recruiting@test');
   assert.equal(inspectUpi('upi://pay?pa=a%40upi&pa=b%40upi'), null);
   assert.equal(inspectUpi('upi://other?pa=example%40upi'), null);
+});
+
+test('PhishTank reports exact local matches and escalates link risk with an evidence citation', async (t) => {
+  const url = 'https://example.com/login?id=42';
+  const retrievedAt = '2026-12-05T00:00:00Z';
+  const reputation = { version: 1, retrievedAt, entries: { [urlHash(url)]: '12' } };
+  const datasets = createDatasetSignals({ reputation, sms: null, emscad: null, now: () => Date.parse(retrievedAt) });
+  const base = await start(t, { datasets, gemini: fixture(blank()) });
+  const checked = await fetch(base + '/api/check-url', postJson({ url: url + '#fragment' }));
+  const { data: link } = await checked.json();
+  assert.equal(link.reputation.status, 'confirmed_match');
+  assert.equal(link.reputation.source.url, 'https://phishtank.org/phish_detail.php?phish_id=12');
+  assert.equal(datasets.checkUrl('https://example.com/login?id=99').status, 'no_match');
+  assert.equal(datasets.checkUrl('http://example.com/login?id=42').status, 'no_match');
+  const expired = createDatasetSignals({ reputation, sms: null, emscad: null, now: () => Date.parse('2026-12-08') });
+  assert.equal(expired.checkUrl(url).status, 'unavailable');
+  const investigated = await fetch(base + '/api/analyze', multipart({ channel: 'website', url }));
+  const { data } = await investigated.json();
+  assert.equal(data.verdict, 'high_risk');
+  assert.ok(data.redFlags.some(({ evidenceId, kind }) => evidenceId === 'e1' && kind === 'phishtank_confirmed_match'));
+  assert.deepEqual(data.sources, [link.reputation.source]);
+  assert.equal(data.meta.verificationMode, 'limited');
+});
+
+test('historical text matches stay advisory and apply only to their supported channel', async (t) => {
+  const weights = { remote: 1, reward: 1, online: 1 };
+  const datasets = createDatasetSignals({ reputation: null,
+    sms: { version: 1, kind: 'sms', minimum: 3, weights, threshold: 0.5 },
+    emscad: { version: 1, kind: 'emscad', minimum: 3, weights, threshold: 0.5 }
+  });
+  const base = await start(t, { datasets, gemini: fixture(blank()) });
+  for (const [channel, kind] of [['sms', 'sms'], ['advertisement', 'emscad'], ['whatsapp', null]]) {
+    const response = await fetch(base + '/api/analyze', multipart({ channel, text: 'remote online reward' }));
+    const { data } = await response.json();
+    assert.equal(data.riskIndex, null);
+    assert.equal(data.verdict, 'insufficient_evidence');
+    assert.equal(data.redFlags.length, kind ? 1 : 0);
+    if (kind) {
+      assert.equal(data.redFlags[0].advisory, true);
+      assert.equal(data.datasetSignals.text.findings[0].kind, kind);
+    }
+  }
+  const forwarded = datasets.assessText('whatsapp', [{ id: 'e1', type: 'text',
+    extractedText: 'Job title: remote online reward. Requirements: ' + 'details about the position. '.repeat(6) }]);
+  assert.equal(forwarded.findings[0].kind, 'emscad');
 });
 
 test('multipart validates empty evidence, spoofed types, oversized uploads and invalid channels', async (t) => {
