@@ -37,6 +37,23 @@ function validated(schema, value) {
   return parsed.data;
 }
 
+function errorResponse(error) {
+  let failure = error;
+  if (error instanceof multer.MulterError) {
+    failure = error.code === 'LIMIT_UNEXPECTED_FILE' && error.field !== 'files'
+      ? invalid('Use the files field for uploads.') : tooLarge();
+  } else if (error.status === 413 && !(error instanceof ApiError)) {
+    failure = tooLarge();
+  } else if (!(error instanceof ApiError) && (error.status === 400 || error.status === 415 ||
+      /^(?:Multipart:|Malformed part header|Unexpected end of (?:form|file))/.test(error.message))) {
+    failure = invalid('The request could not be read. Check the content type and body.');
+  } else if (!(error instanceof ApiError)) {
+    failure = new ApiError(500, 'ANALYSIS_FAILED', 'The request could not be completed.', true);
+  }
+  return { status: failure.status, body: { success: false,
+    error: { code: failure.code, message: failure.message, retryable: failure.retryable } } };
+}
+
 function uploadMiddleware() {
   const byteCount = Symbol('uploadBytes');
   const storage = {
@@ -106,6 +123,8 @@ function limiter({ budget, windowMs }) {
 export function createApp({
   gemini = createGemini(),
   datasets = createDatasetSignals(),
+  frontendDirectory = process.env.SERVE_FRONTEND === 'true'
+    ? fileURLToPath(new URL('../frontend/', import.meta.url)) : null,
   corsOrigins = (process.env.CORS_ORIGINS || '').split(',').map((origin) => origin.trim()).filter(Boolean),
   proxyHops = Number(process.env.TRUST_PROXY_HOPS || 0)
 } = {}) {
@@ -135,7 +154,7 @@ export function createApp({
       res.set({
         'Access-Control-Allow-Origin': origin,
         'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Allow-Headers': 'Accept, Content-Type',
         'Access-Control-Expose-Headers': 'Retry-After',
         'Access-Control-Max-Age': '600'
       });
@@ -158,8 +177,27 @@ export function createApp({
     if (input.url) parseWebUrl(input.url);
     const evidence = prepareEvidence(input, req.files);
     for (const file of req.files) delete file.buffer;
-    const data = await useAi(() => investigate(channel, evidence, gemini, datasets));
-    res.json({ success: true, data });
+    const streaming = req.get('Accept')?.split(',').some((value) => value.trim() === 'application/x-ndjson');
+    await useAi(async () => {
+      if (!streaming) {
+        const data = await investigate(channel, evidence, gemini, datasets);
+        res.json({ success: true, data });
+        return;
+      }
+      res.set({ 'Content-Type': 'application/x-ndjson; charset=utf-8', 'X-Accel-Buffering': 'no' });
+      const write = (value) => { if (!res.destroyed) res.write(JSON.stringify(value) + '\n'); };
+      write({ type: 'progress', stage: 'reviewing_submissions' });
+      try {
+        const data = await investigate(channel, evidence, gemini, datasets,
+          (stage) => write({ type: 'progress', stage }));
+        write({ type: 'result', success: true, data });
+      } catch (error) {
+        const { status, body } = errorResponse(error);
+        write({ type: 'result', status, ...body });
+      } finally {
+        if (!res.destroyed) res.end();
+      }
+    });
   });
 
   app.post('/api/check-url', json, (req, res) => {
@@ -180,22 +218,11 @@ export function createApp({
     res.json({ success: true, data: makeReport(validated(reportRequest, req.body)) });
   });
   app.use('/api', (_req, _res, next) => next(new ApiError(404, 'NOT_FOUND', 'API endpoint not found.')));
+  if (frontendDirectory) app.use(express.static(frontendDirectory));
 
   app.use((error, _req, res, _next) => {
-    let failure = error;
-    if (error instanceof multer.MulterError) {
-      failure = error.code === 'LIMIT_UNEXPECTED_FILE' && error.field !== 'files'
-        ? invalid('Use the files field for uploads.') : tooLarge();
-    } else if (error.status === 413 && !(error instanceof ApiError)) {
-      failure = tooLarge();
-    } else if (!(error instanceof ApiError) && (error.status === 400 || error.status === 415 ||
-        /^(?:Multipart:|Malformed part header|Unexpected end of (?:form|file))/.test(error.message))) {
-      failure = invalid('The request could not be read. Check the content type and body.');
-    } else if (!(error instanceof ApiError)) {
-      failure = new ApiError(500, 'ANALYSIS_FAILED', 'The request could not be completed.', true);
-    }
-    res.status(failure.status).json({ success: false,
-      error: { code: failure.code, message: failure.message, retryable: failure.retryable } });
+    const failure = errorResponse(error);
+    res.status(failure.status).json(failure.body);
   });
   return app;
 }

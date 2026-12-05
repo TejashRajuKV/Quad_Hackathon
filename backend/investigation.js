@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { inspectUrl, officialDomainFor, parseWebUrl, siteDomain } from './url.js';
+import { inspectUrl, matchesOfficialDomain, officialDomainFor, parseWebUrl, siteDomain } from './url.js';
 import { inspectImageCodes, inspectUpi } from './qr.js';
 import { inspectReputation } from './dataset-signals.js';
+import { buildCaseInsights } from './case-insights.js';
 
 const weights = { low: 12, medium: 32, high: 64 };
 const riskAreas = ['identity', 'channel', 'link', 'financial', 'dataExposure', 'inconsistency'];
@@ -109,8 +110,9 @@ function buildGraph(evidence, entities, redFlags) {
   return { nodes, edges };
 }
 
-export async function investigate(channel, items, gemini, datasets) {
+export async function investigate(channel, items, gemini, datasets, onProgress = () => {}) {
   const response = await gemini.analyze(channel, items);
+  onProgress('checking_evidence');
   const qr = await inspectImageCodes(items);
   const transcripts = new Map(response.transcripts.map(({ evidenceId, text }) => [evidenceId, text]));
   const evidence = items.map(({ media, ...item }) => ({
@@ -234,7 +236,7 @@ export async function investigate(channel, items, gemini, datasets) {
     // Only compare addresses present in the model's grounded sender facts.
     const knownDomain = organizations.length === 1 ? officialDomainFor(organizations[0].value) : null;
     const expectedDomain = knownDomain || claimedSite;
-    const domainMismatch = expectedDomain && entry.registeredDomain && expectedDomain !== entry.registeredDomain;
+    const domainMismatch = expectedDomain && entry.registeredDomain && !matchesOfficialDomain(entry.registeredDomain, expectedDomain);
     if (!organizations.length || !(entry.publicProvider || domainMismatch)) continue;
     emailMismatch = true;
     flag('email_domain_mismatch', 'identity', 'medium', 'Email domain needs verification', entry.publicProvider
@@ -253,6 +255,7 @@ export async function investigate(channel, items, gemini, datasets) {
 
   let verification = null;
   let groundingFailed = false;
+  onProgress('checking_identity');
   if (organizations.length === 1 && typeof gemini.verifyOrganization === 'function') {
     try { verification = await gemini.verifyOrganization(organizations[0].value); }
     catch { groundingFailed = true; }
@@ -329,7 +332,10 @@ export async function investigate(channel, items, gemini, datasets) {
   const groundingSources = verification?.sources || [];
   if (!groundingSources.length) limitations.push(groundingFailed
     ? 'Independent organization search was unavailable.' : 'No independent organization search citation was available.');
+  const insights = buildCaseInsights({ evidence, facts, organizations, emails: emailDomains, urlChecks,
+    flags: redFlags, contradictions, scamType: response.scamType });
   const sources = [...new Map([...groundingSources,
+    ...insights.officialWebsites.map(({ source }) => source),
     ...urlChecks.flatMap(({ reputation }) => reputation.source ? [reputation.source] : []),
     ...textSignals.findings.map(({ source }) => source)
   ].map((source) => [source.url, source])).values()];
@@ -354,11 +360,15 @@ export async function investigate(channel, items, gemini, datasets) {
       ...(contradictions.length ? ['Matching terms received through an official contact would help resolve the discrepancies.'] : [])
     ],
     verificationSteps, safetyActions, limitations, sources, urlChecks, emailDomains, upiChecks, qrCodes: qr.codes,
-    datasetSignals: { text: textSignals },
+    datasetSignals: { text: textSignals }, insights,
     requestedActions: [...new Set(redFlags.map(({ kind }) => kind).filter((kind) => rules[kind]))],
     meta: { demo: false, verificationMode: groundingSources.length ? 'grounded' : 'limited',
       completedModules: ['evidence_extraction', 'deterministic_url_checks', 'contradictions', 'risk_assessment',
         'verification_passport', 'evidence_graph', 'fraud_court', 'exposure_analysis', 'upi_syntax',
+        'evidence_reliability', 'verification_questions',
+        ...(insights.recruitmentChecks.length ? ['recruitment_journey', 'recruitment_process'] : []),
+        ...(insights.officialWebsites.length ? ['official_website_finder'] : []),
+        ...(insights.officialContacts.length ? ['official_contact_comparison'] : []),
         ...(['completed', 'partial'].includes(qr.state) ? ['qr_decoding'] : []),
         ...(groundingSources.length ? ['independent_search'] : []),
         ...(checkedReputation ? ['phishtank_reputation'] : []),

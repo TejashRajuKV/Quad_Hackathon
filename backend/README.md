@@ -24,6 +24,7 @@ Environment variables already set in the shell take precedence over `.env`. Repl
 | `GEMINI_TIMEOUT_MS` | 35,000 ms per model call by default. The backend retries invalid JSON once. |
 | `GEMINI_SEARCH` | Set to `true` to enable optional Google Search grounding for a single eligible organization name. The backend sends that name in a separate request. |
 | `PORT` | Defaults to 3000. |
+| `SERVE_FRONTEND` | Set to `true` to serve the sibling `frontend` directory at the same origin as the API. |
 | `CORS_ORIGINS` | Comma-separated frontend origins with scheme and port where applicable, such as `http://localhost:5500`. |
 | `TRUST_PROXY_HOPS` | Defaults to 0. Set the exact trusted reverse proxy hop count only when your topology guarantees it. |
 | `PYTHON_EXECUTABLE` | Optional Python interpreter for QR decoding. See below. |
@@ -32,7 +33,7 @@ The Windows copy command can be replaced with `cp .env.example .env` on Unix.
 
 ### Deploy
 
-Deploy the `backend` directory as a Node web service. Run `npm ci` at build time and `npm start` at runtime. Set the environment variables on the service and configure the frontend origin. Keep the repository root as the deploy context if using the optional sibling `python-engine`. Configure the proxy request-body limit and timeout for the routes you expose. Although the API accepts up to 14 MiB of files combined, hosting plans and gateways may impose lower limits. Deploy UI and API under one origin via a reverse proxy when practical. The local listener serves the API only.
+Deploy the `backend` directory as a Node web service. Run `npm ci` at build time and `npm start` at runtime. Set the environment variables on the service and configure the frontend origin. Keep the repository root as the deploy context when serving the sibling `frontend` or running the optional `python-engine`. Set `SERVE_FRONTEND=true` to use the same-origin setup with a single process. Configure the proxy request-body limit and timeout for the routes you expose. Although the API accepts up to 14 MiB of files combined, hosting plans and gateways may impose lower limits.
 
 Optional QR support requires Python 3.10+, `python -m pip install -r python-engine/requirements.txt` and `PYTHON_EXECUTABLE` pointing to that interpreter. The decoder reads PNG, JPEG and WebP from stdin with bounded input, dimensions and execution time. It handles one QR payload per image. URLs and UPI identifiers inside QR codes are inspected as text. Payment instructions are held for independent verification.
 
@@ -76,8 +77,11 @@ The response uses the master contract fields.
 | `financialExposure`, `dataExposure` | `amount` may be null. Individual requests include their evidence IDs and excerpts. |
 | `urlChecks`, `emailDomains`, `requestedActions`, `upiChecks`, `qrCodes` | Additive fields. Render submitted URLs and QR payloads as inert text. |
 | `meta`, `limitations` | `demo` is false for production analysis. Use `completedModules` and `unavailableModules` to decide which UI details are available. `grounded` means the response includes Google Search citations. |
+| `insights` | Includes evidence reliability notes, cited official contact comparisons, brand indicators, verification questions, and recruitment checks and stages when applicable. |
 
-Use `caseId` as a response label. The API does not store investigations or look them up by ID. Display an indeterminate progress state until the single response is received. Show the pre-upload privacy notice before sending evidence to Gemini. Give users an opportunity to remove or redact personal information.
+Use `caseId` as a response label. The API does not store investigations or look them up by ID. For live progress, send `Accept: application/x-ndjson`. The API then emits newline-delimited progress records with `type: "progress"` and a `stage`, followed by one `type: "result"` record with the standard success or error envelope. A streamed error includes its intended HTTP status as `status`. Proxies should allow response streaming. Clients that leave the header unset receive the standard single JSON response.
+
+The recruitment journey orders evidence mentions by typical hiring stage. It shows a date only when the evidence supplies one. Evidence reliability notes explain the difference between submitted text, model transcription and passive URL checks. Official contacts are compared with a limited directory and known organization domains, so an unknown number remains unverified. A matching published address or phone number still leaves sender identity unverified. The directory entries cite the [India Post contact directory](https://www.indiapost.gov.in/help%26Support/contactus) and [State Bank of India support directory](https://bank.sbi/documents/53471/53742/210224-English%2B-%2Bmodified%2Binteractive%2Bbooklet%2Bof%2Bproducts%2B%26%2BServices.pdf/382b2ce6-8668-fb6f-c5f7-b462bce0e3d1#page=53).
 
 ### POST /api/check-url
 
@@ -107,7 +111,7 @@ Send JSON `{ "question": "How can I verify the recruiter?", "caseContext": { "ev
 
 ### POST /api/report
 
-Send JSON `{ "reportType": "cybercrime_complaint", "caseContext": { "evidence": [...] } }`. Other types are `investigation_summary`, `family_warning` and `safe_reply`. Returns an editable draft with `title`, `text`, `excerpts`, `draft: true` and `submitted: false`. The complaint response includes the Indian reporting portal and helpline published by the Ministry of Home Affairs. [Official reporting information](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2287674&lang=1&reg=1)
+Send JSON `{ "reportType": "cybercrime_complaint", "caseContext": { "evidence": [...] } }`. Other types are `investigation_summary`, `family_warning`, `safe_reply` and `trusted_review`. Returns an editable draft with `title`, `text`, `excerpts`, `draft: true` and `submitted: false`. Family alerts, safe replies and trusted-review drafts use recognized `requestedActions` and omit case excerpts. The complaint response includes the Indian reporting portal and helpline published by the Ministry of Home Affairs. [Official reporting information](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2287674&lang=1&reg=1)
 
 ## Assessment limits
 

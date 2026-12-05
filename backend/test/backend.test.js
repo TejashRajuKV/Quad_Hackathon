@@ -68,6 +68,7 @@ test('health, CORS and URL checks are available independently of Gemini', async 
 test('URL and UPI inspection handles non-default hosts, deceptive text and neutral results', () => {
   assert.equal(inspectUrl('https://www.example.co.in').registeredDomain, 'example.co.in');
   assert.equal(inspectUrl('https://safe.example.com').verdict, 'insufficient_evidence');
+  assert.equal(inspectUrl('https://bank.sbi').verdict, 'insufficient_evidence');
   const examples = [
     ['https://microsoft.com@example.net', 'embedded_credentials'],
     ['http://127.0.0.1:8080', 'ip_address'],
@@ -346,6 +347,59 @@ test('assistant minimizes forwarded case data, drafts are unsent, and rate limit
   const limited = await fetch(base + '/api/assistant', postJson({ question: 'What now?', caseContext }));
   assert.equal(limited.status, 429);
   assert.ok(Number(limited.headers.get('retry-after')) > 0);
+});
+
+test('progress stream preserves the result envelope and sends errors as terminal records', async (t) => {
+  const base = await start(t, { gemini: fixture(blank()) });
+  const headers = { Accept: 'application/x-ndjson' };
+  const response = await fetch(base + '/api/analyze', {
+    ...multipart({ channel: 'email', text: 'Test message' }), headers
+  });
+  assert.match(response.headers.get('content-type'), /application\/x-ndjson/);
+  const events = (await response.text()).trimEnd().split('\n').map(JSON.parse);
+  assert.deepEqual(events.slice(0, -1).map(event => event.stage),
+    ['reviewing_submissions', 'checking_evidence', 'checking_identity']);
+  assert.equal(events.at(-1).success, true);
+  assert.equal(events.at(-1).data.evidence[0].extractedText, 'Test message');
+
+  const unavailable = await start(t, { gemini: createGemini({ apiKey: '' }) });
+  const failed = await fetch(unavailable + '/api/analyze', {
+    ...multipart({ channel: 'sms', text: 'Test message' }), headers
+  });
+  const terminal = JSON.parse((await failed.text()).trimEnd().split('\n').at(-1));
+  assert.equal(terminal.status, 503);
+  assert.equal(terminal.error.code, 'AI_UNAVAILABLE');
+});
+
+test('case insights trace recruitment and published contact comparisons to the evidence', async (t) => {
+  const model = { ...blank(), scamType: 'recruitment_fraud',
+    facts: [
+      { evidenceId: 'e1', field: 'organization', value: 'India Post', excerpt: 'India Post' },
+      { evidenceId: 'e1', field: 'phone', value: '1800 266 6868', excerpt: '1800 266 6868' },
+      { evidenceId: 'e1', field: 'joining_date', value: '15 December', excerpt: 'Joining date: 15 December' }
+    ],
+    flags: [{ evidenceId: 'e1', kind: 'payment_request', excerpt: 'Pay the registration fee' }] };
+  const base = await start(t, { gemini: fixture(model) });
+  const text = 'India Post job vacancy. Schedule an interview. Pay the registration fee. Joining date: 15 December. Call 1800 266 6868.';
+  const response = await fetch(base + '/api/analyze', multipart({ channel: 'email', text }));
+  assert.equal(response.status, 200);
+  const { data } = await response.json();
+  assert.deepEqual(data.insights.recruitmentJourney.map(({ stage }) => stage),
+    ['vacancy', 'interview', 'payment', 'onboarding']);
+  assert.equal(data.insights.recruitmentJourney.at(-1).mentions[0].statedDate, '15 December');
+  assert.equal(data.insights.reliability[0].status, 'submitted_text');
+  const contact = data.insights.officialContacts[0];
+  assert.equal(contact.status, 'listed_contact');
+  assert.equal(contact.evidenceId, 'e1');
+  assert.equal(contact.source.url, 'https://www.indiapost.gov.in/help%26Support/contactus');
+  assert.ok(data.claims.some(({ status, claim }) => status === 'unverified' && claim.includes('represents')));
+  assert.ok(data.insights.verificationQuestions.some((question) => question.includes('fee')));
+  const report = await fetch(base + '/api/report', postJson({ reportType: 'trusted_review',
+    caseContext: { requestedActions: ['payment_request'], evidence: data.evidence } }));
+  const { data: draft } = await report.json();
+  assert.equal(draft.submitted, false);
+  assert.match(draft.text, /pause any payment/);
+  assert.doesNotMatch(draft.text, /India Post|1800/);
 });
 
 test('optional QR service reports absent and failed interpreters without breaking core processing', async () => {

@@ -13,8 +13,17 @@ const brands = new Map(Object.entries({
 const shorteners = new Set(['bit.ly', 'tinyurl.com', 't.co', 'ow.ly', 'is.gd', 'cutt.ly', 'rb.gy']);
 const brandAliases = new Map([
   ['statebankofindia', 'sbi'], ['tataconsultancyservices', 'tcs'],
-  ['amazonwebservices', 'amazon'], ['indianpost', 'indiapost']
+  ['amazonwebservices', 'amazon'], ['indianpost', 'indiapost'],
+  ['infosystechnologies', 'infosys'], ['wiprotechnologies', 'wipro']
 ]);
+const alternateOfficialHosts = new Map([['sbi.co.in', ['bank.sbi']]]);
+
+export function matchesOfficialDomain(hostname, domain, allowSubdomains = false) {
+  if (!hostname || !domain) return false;
+  const host = hostname.replace(/^www\.|\.$/g, '');
+  return [domain, ...(alternateOfficialHosts.get(domain) || [])].some((official) =>
+    host === official || allowSubdomains && host.endsWith('.' + official));
+}
 
 export function officialDomainFor(name) {
   const key = name.toLowerCase().replace(/\b(?:pvt|private|ltd|limited|inc|corp|corporation|llp)\b/g, '')
@@ -81,7 +90,7 @@ export function inspectUrl(value, displayedUrl) {
   }
 
   for (const [brand, official] of brands) {
-    if (hostname === official || hostname.endsWith('.' + official)) continue;
+    if (matchesOfficialDomain(hostname, official, true)) continue;
     if (hostname.includes(official + '.')) {
       add('deceptive_subdomain', 'high', 'The familiar domain appears before the actual registered domain.');
       break;

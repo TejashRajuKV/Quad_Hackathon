@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ApiError } from './errors.js';
-import { officialDomainFor } from './url.js';
+import { matchesOfficialDomain, officialDomainFor } from './url.js';
 
 const category = z.enum(['recruitment_fraud', 'bank_kyc_fraud', 'courier_fraud',
   'impersonation', 'phishing', 'other', 'unknown']);
@@ -35,7 +35,7 @@ Classify the likely scam pattern. Use unknown if there is too little information
 Extract exact readable text or spoken words from attached media by evidence ID. For facts and flags quote a verbatim excerpt
 and use a verbatim value within that excerpt. For pasted evidence never paraphrase a quote. Report a hazard only when the
 sender actually makes that request or applies that pressure, excluding quoted example warnings, denials and safety advice.
-Extract email as a fact only for a sender or a contact presented on behalf of the organization. Extract website only
+Extract email and phone facts only for a sender or a contact presented on behalf of the organization. Extract website only
 for a site presented as the organization's own site. A link in the message alone is not an official-site claim.
 A channel mismatch needs a specific discrepancy between the sender/channel and claimed role, not the mere use of messaging.
 Compare facts ONLY across separate items when describing the same vacancy, sender, payment or other underlying claim.
@@ -146,7 +146,7 @@ export function createGemini({
           }
         }).map(({ title, uri }) => ({ title, url: uri }));
       if (!sources.length) return null;
-      const officialSources = sources.filter(({ url }) => new URL(url).hostname.replace(/^www\./, '') === officialDomain);
+      const officialSources = sources.filter(({ url }) => matchesOfficialDomain(new URL(url).hostname, officialDomain));
       if (officialSources.length) return {
         sources: officialSources, authoritative: true,
         explanation: 'A cited source on the known official domain supports the organization’s existence. Confirm sender affiliation separately.'
