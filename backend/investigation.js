@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { inspectUrl, parseWebUrl, siteDomain } from './url.js';
+import { inspectUrl, officialDomainFor, parseWebUrl, siteDomain } from './url.js';
 import { inspectImageCodes, inspectUpi } from './qr.js';
 
 const weights = { low: 12, medium: 32, high: 64 };
@@ -222,12 +222,15 @@ export async function investigate(channel, items, gemini) {
   let emailMismatch = false;
   for (const entry of emailDomains) {
     // Only compare addresses present in the model's grounded sender facts.
-    const domainMismatch = claimedSite && entry.registeredDomain && claimedSite !== entry.registeredDomain;
+    const knownDomain = organizations.length === 1 ? officialDomainFor(organizations[0].value) : null;
+    const expectedDomain = knownDomain || claimedSite;
+    const domainMismatch = expectedDomain && entry.registeredDomain && expectedDomain !== entry.registeredDomain;
     if (!organizations.length || !(entry.publicProvider || domainMismatch)) continue;
     emailMismatch = true;
     flag('email_domain_mismatch', 'identity', 'medium', 'Email domain needs verification', entry.publicProvider
       ? 'The contact address uses a public email provider despite a claimed organization.'
-      : 'The contact address and the website stated in the evidence use different registered domains.',
+      : knownDomain ? 'The contact address uses a different registered domain from the known organization domain.'
+        : 'The contact address and the website stated in the evidence use different registered domains.',
     entry.evidenceId, entry.email);
   }
   if (emailDomains.length) claim('Email domain', 'The listed email belongs to the claimed organization',
@@ -245,7 +248,8 @@ export async function investigate(channel, items, gemini) {
     catch { groundingFailed = true; }
   }
   if (organizations.length) {
-    claim('Organization existence', 'The named organization exists', 'unverified', verification?.explanation ||
+    claim('Organization existence', 'The named organization exists',
+      verification?.authoritative ? 'independently_supported' : 'unverified', verification?.explanation ||
       'Find the organization independently and confirm its official website.', verification?.sources);
     claim('Sender affiliation', 'The sender represents the named organization', 'unverified',
       'Contact the organization using a number or email published independently of the evidence.');

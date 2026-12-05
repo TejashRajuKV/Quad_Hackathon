@@ -11,6 +11,16 @@ const brands = new Map(Object.entries({
   dhl: 'dhl.com', fedex: 'fedex.com', linkedin: 'linkedin.com'
 }));
 const shorteners = new Set(['bit.ly', 'tinyurl.com', 't.co', 'ow.ly', 'is.gd', 'cutt.ly', 'rb.gy']);
+const brandAliases = new Map([
+  ['statebankofindia', 'sbi'], ['tataconsultancyservices', 'tcs'],
+  ['amazonwebservices', 'amazon'], ['indianpost', 'indiapost']
+]);
+
+export function officialDomainFor(name) {
+  const key = name.toLowerCase().replace(/\b(?:pvt|private|ltd|limited|inc|corp|corporation|llp)\b/g, '')
+    .replace(/[^a-z]/g, '');
+  return brands.get(brandAliases.get(key) || key) || null;
+}
 const confusables = { а: 'a', е: 'e', о: 'o', р: 'p', с: 'c', х: 'x', у: 'y', і: 'i', ј: 'j',
   ѕ: 's', ԁ: 'd', ӏ: 'l', α: 'a', ο: 'o', ρ: 'p', ε: 'e', ι: 'i', ν: 'v', ı: 'i' };
 const skeleton = (label) => [...label.normalize('NFKC').toLowerCase()]

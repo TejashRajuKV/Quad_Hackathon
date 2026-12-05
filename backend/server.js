@@ -182,11 +182,12 @@ export function createApp({
   app.use((error, _req, res, _next) => {
     let failure = error;
     if (error instanceof multer.MulterError) {
-      failure = error.code === 'LIMIT_UNEXPECTED_FILE' ? invalid('Use the files field for uploads.') : tooLarge();
+      failure = error.code === 'LIMIT_UNEXPECTED_FILE' && error.field !== 'files'
+        ? invalid('Use the files field for uploads.') : tooLarge();
     } else if (error.status === 413 && !(error instanceof ApiError)) {
       failure = tooLarge();
     } else if (!(error instanceof ApiError) && (error.status === 400 || error.status === 415 ||
-        /^(?:Multipart:|Malformed part header|Unexpected end of form)/.test(error.message))) {
+        /^(?:Multipart:|Malformed part header|Unexpected end of (?:form|file))/.test(error.message))) {
       failure = invalid('The request could not be read. Check the content type and body.');
     } else if (!(error instanceof ApiError)) {
       failure = new ApiError(500, 'ANALYSIS_FAILED', 'The request could not be completed.', true);
