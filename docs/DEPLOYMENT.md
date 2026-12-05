@@ -1,5 +1,11 @@
 # Deployment and release
 
+## Vercel
+
+Import the repository root as a Vercel project. The [Vercel config](../vercel.json) builds the frontend to `dist` and uses the same Express API through a Node function. Set `GEMINI_API_KEY` as a sensitive production environment variable. Deploy with `vercel deploy --prod` and then run the live smoke command against the production URL.
+
+The Vercel build accepts up to 4 MiB of files per investigation to stay within the host request limit. The standalone server retains its 14 MiB limit. Python QR decoding and optional model or reputation artifacts are not provisioned by this deployment. [Vercel Functions limits](https://vercel.com/docs/functions/limitations)
+
 ## One Node service
 
 Use the repository-root `render.yaml` Blueprint, or create a Node web service with these settings. [Render web service settings](https://render.com/docs/web-services)
@@ -27,7 +33,7 @@ Use the `main` branch of the [public Quad Hackathon repository](https://github.c
 
 1. Install dependencies from the lockfile and run the backend and browser suites.
 2. Deploy the Blueprint and confirm that the HTTPS homepage and `/api/health` respond.
-3. Run `node backend/test/live-smoke.mjs https://YOUR_SERVICE.onrender.com`. Use the project’s public URL as the argument.
+3. Run `node backend/test/live-smoke.mjs https://YOUR-PUBLIC-APP` with the project’s production URL.
 4. In the deployed browser UI, try a fictional sample, submit generated text plus a redacted screenshot, check progress and evidence-linked results, and exercise download and reporting.
 5. Test mixed media and optional search grounding with a valid model and a safe synthetic case. If Google Search is rate-limited, the case should complete with limited verification. Verify source provenance before counting a claim as independently supported.
 6. Record the GitHub and application URLs in the submission. The owner can post the LinkedIn summary and submit through Hack2Skill after the live checks.

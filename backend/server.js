@@ -45,13 +45,13 @@ function validated(schema, value) {
   return parsed.data;
 }
 
-function errorResponse(error) {
+function errorResponse(error, limitError = tooLarge) {
   let failure = error;
   if (error instanceof multer.MulterError) {
     failure = error.code === 'LIMIT_UNEXPECTED_FILE' && error.field !== 'files'
-      ? invalid('Use the files field for uploads.') : tooLarge();
+      ? invalid('Use the files field for uploads.') : limitError();
   } else if (error.status === 413 && !(error instanceof ApiError)) {
-    failure = tooLarge();
+    failure = limitError();
   } else if (!(error instanceof ApiError) && (error.status === 400 || error.status === 415 ||
       /^(?:Multipart:|Malformed part header|Unexpected end of (?:form|file))/.test(error.message))) {
     failure = invalid('The request could not be read. Check the content type and body.');
@@ -62,7 +62,7 @@ function errorResponse(error) {
     error: { code: failure.code, message: failure.message, retryable: failure.retryable } } };
 }
 
-function uploadMiddleware() {
+function uploadMiddleware(maxUploadBytes, limitError) {
   const byteCount = Symbol('uploadBytes');
   const storage = {
     _handleFile(req, file, callback) {
@@ -76,9 +76,9 @@ function uploadMiddleware() {
       file.stream.on('data', (chunk) => {
         if (completed) return;
         req[byteCount] = (req[byteCount] || 0) + chunk.length;
-        if (req[byteCount] > MAX_BYTES) {
+        if (req[byteCount] > maxUploadBytes) {
           chunks.length = 0;
-          finish(tooLarge());
+          finish(limitError());
           return;
         }
         chunks.push(chunk);
@@ -97,7 +97,7 @@ function uploadMiddleware() {
   };
   return multer({
     storage,
-    limits: { files: MAX_FILES, fileSize: 10 * MB, fields: 3, fieldNameSize: 20,
+    limits: { files: MAX_FILES, fileSize: Math.min(10 * MB, maxUploadBytes), fields: 3, fieldNameSize: 20,
       fieldSize: 240000, parts: 9, headerPairs: 100 }
   }).array('files', MAX_FILES);
 }
@@ -133,11 +133,15 @@ export function createApp({
   datasets = createDatasetSignals(),
   frontendDirectory = process.env.SERVE_FRONTEND === 'true'
     ? fileURLToPath(new URL('../frontend/', import.meta.url)) : null,
+  maxUploadBytes = MAX_BYTES,
+  maxRequestBytes = maxUploadBytes + MB,
   corsOrigins = (process.env.CORS_ORIGINS || '').split(',').map((origin) => origin.trim()).filter(Boolean),
   proxyHops = Number(process.env.TRUST_PROXY_HOPS || 0)
 } = {}) {
   const app = express();
-  const upload = uploadMiddleware();
+  const limitError = maxUploadBytes === MAX_BYTES ? tooLarge : () => new ApiError(413, 'UPLOAD_TOO_LARGE',
+    `Use up to five files, with a combined size of ${maxUploadBytes / MB} MB on this deployment.`);
+  const upload = uploadMiddleware(maxUploadBytes, limitError);
   const json = express.json({ limit: '384kb', inflate: false });
   const generalRateLimit = limiter({ budget: 60, windowMs: 60000 });
   const aiRateLimit = limiter({ budget: 6, windowMs: 60000 });
@@ -189,7 +193,7 @@ export function createApp({
 
   app.post('/api/analyze', aiRateLimit, (req, _res, next) => {
     if (!req.is('multipart/form-data')) return next(invalid('Send the investigation as multipart/form-data.'));
-    if (Number(req.get('Content-Length')) > MAX_BYTES + MB) return next(tooLarge());
+    if (Number(req.get('Content-Length')) > maxRequestBytes) return next(limitError());
     next();
   }, reserveUpload, upload, async (req, res) => {
     const input = validated(uploadInput, req.body);
@@ -254,7 +258,7 @@ export function createApp({
   }
 
   app.use((error, _req, res, _next) => {
-    const failure = errorResponse(error);
+    const failure = errorResponse(error, limitError);
     res.status(failure.status).json(failure.body);
   });
   return app;

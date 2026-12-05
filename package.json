@@ -1,0 +1,11 @@
+{
+  "name": "first-contact-check",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "build:vercel": "node scripts/build-vercel.mjs"
+  }
+}

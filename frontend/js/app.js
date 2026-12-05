@@ -9,8 +9,10 @@ import { samples } from '../fixtures/examples.js';
 const form = $('investigation-form');
 const fileInput = $('files');
 const files = [];
-const fileLimit = 10 * 1024 * 1024;
-const uploadLimit = 14 * 1024 * 1024;
+const uploadLimitMiB = Number(document.querySelector('meta[name="upload-limit-mib"]')?.content) || 14;
+const fileLimitMiB = Math.min(10, uploadLimitMiB);
+const fileLimit = fileLimitMiB * 1024 ** 2;
+const uploadLimit = uploadLimitMiB * 1024 ** 2;
 const acceptedExtension = /\.(png|jpe?g|webp|pdf|txt|mp3|wav|m4a)$/i;
 const preview = $('preview-dialog');
 const views = { home: $('home-view'), investigate: $('investigate-view'), results: $('results-view'), protection: $('protection-view') };
@@ -242,10 +244,10 @@ function addFiles(selected) {
   let total = files.reduce((sum, file) => sum + file.size, 0);
   for (const file of selected) {
     if (!acceptedExtension.test(file.name) || file.size === 0) messages.push(`${file.name}: unsupported or empty file.`);
-    else if (file.size > fileLimit) messages.push(`${file.name}: file exceeds 10 MB.`);
+    else if (file.size > fileLimit) messages.push(`${file.name}: file exceeds ${fileLimitMiB} MB.`);
     else if (files.some(item => item.name === file.name && item.size === file.size && item.lastModified === file.lastModified)) messages.push(`${file.name}: already added.`);
     else if (files.length >= 5) messages.push(`${file.name}: five-file limit reached.`);
-    else if (total + file.size > uploadLimit) messages.push(`${file.name}: total upload exceeds 14 MB.`);
+    else if (total + file.size > uploadLimit) messages.push(`${file.name}: total upload exceeds ${uploadLimitMiB} MB.`);
     else { files.push(file); total += file.size; }
   }
   if (files.length !== previousCount) $('privacy-check').checked = false;

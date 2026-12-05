@@ -1,0 +1,15 @@
+.env
+.env.*
+**/.env
+**/.env.*
+.git
+node_modules
+**/node_modules
+.vercel
+dist
+frontend/tests
+backend/test
+backend/.datasets
+**/.datasets
+**/.venv
+**/__pycache__
