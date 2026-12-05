@@ -15,6 +15,7 @@ npm start
 ```
 
 Verify with `curl.exe http://localhost:3000/api/health`. Run `npm test` to exercise the API with a mocked Gemini provider and real HTTP requests.
+Environment variables already set in the shell take precedence over `.env`. Replace an invalid inherited key or clear it so the valid local value can load.
 
 | Setting | Purpose |
 | --- | --- |

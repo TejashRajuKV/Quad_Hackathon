@@ -169,6 +169,22 @@ test('screenshot payload uses inline bytes and evidence references remain stable
   assert.equal(data.verdict, 'high_risk');
 });
 
+test('PDF and M4A uploads send the canonical inline media types', async (t) => {
+  const base = await start(t, { gemini: fixture(blank(), {
+    request(body) {
+      const media = body.contents[0].parts.filter(({ inlineData }) => inlineData);
+      assert.deepEqual(media.map(({ inlineData }) => inlineData.mimeType), ['application/pdf', 'audio/m4a']);
+    }
+  }) });
+  const response = await fetch(base + '/api/analyze', multipart({ channel: 'phone_call' }, [
+    [new Blob(['%PDF-1.7']), 'offer.pdf'],
+    [new Blob([Buffer.from('00000014667479704d344120', 'hex')]), 'recording.m4a']
+  ]));
+  assert.equal(response.status, 200);
+  const { data } = await response.json();
+  assert.deepEqual(data.evidence.map(({ type }) => type), ['pdf', 'audio']);
+});
+
 test('limited evidence yields null scores and a legitimate-looking message yields low observed risk', async (t) => {
   const gemini = { analyze: async (_channel, items) => items[0].extractedText === 'Hi'
     ? blank() : { ...blank(), scamType: 'recruitment_fraud' } };

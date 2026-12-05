@@ -20,7 +20,7 @@ function mediaType(buffer, extension) {
   if (extension === '.mp3' && (ascii(buffer, 0, 3) === 'ID3' ||
       (buffer[0] === 255 && (buffer[1] & 224) === 224))) return 'audio/mpeg';
   if (['.m4a', '.mp4'].includes(extension) && ascii(buffer, 4, 8) === 'ftyp' &&
-      ['M4A ', 'M4B '].includes(ascii(buffer, 8, 12))) return 'audio/mp4';
+      ['M4A ', 'M4B '].includes(ascii(buffer, 8, 12))) return 'audio/m4a';
   return null;
 }
 
