@@ -219,12 +219,17 @@ test('screenshot payload uses inline bytes and evidence references remain stable
 });
 
 test('PDF and M4A uploads send the canonical inline media types', async (t) => {
-  const base = await start(t, { gemini: fixture(blank(), {
-    request(body) {
-      const media = body.contents[0].parts.filter(({ inlineData }) => inlineData);
-      assert.deepEqual(media.map(({ inlineData }) => inlineData.mimeType), ['application/pdf', 'audio/m4a']);
-    }
-  }) });
+  const requests = [];
+  const gemini = createGemini({ apiKey: 'test-credential', search: false, fetcher: async (_url, options) => {
+    const body = JSON.parse(options.body);
+    requests.push(body);
+    const media = body.contents[0].parts.find(part => part.inlineData)?.inlineData;
+    if (media?.mimeType === 'application/pdf') return modelOutput({ transcripts: [{ evidenceId: 'e1', text: 'PDF reference.' }] });
+    if (media?.mimeType === 'audio/m4a') return modelOutput({ transcripts: [{ evidenceId: 'e2', text: 'Spoken reference.' }] });
+    return modelOutput({ ...blank(),
+      transcripts: [{ evidenceId: 'e2', text: 'Altered audio text should never replace the separate transcript.' }] });
+  } });
+  const base = await start(t, { gemini });
   const response = await fetch(base + '/api/analyze', multipart({ channel: 'phone_call' }, [
     [new Blob(['%PDF-1.7']), 'offer.pdf'],
     [new Blob([Buffer.from('00000014667479704d344120', 'hex')]), 'recording.m4a']
@@ -232,6 +237,12 @@ test('PDF and M4A uploads send the canonical inline media types', async (t) => {
   assert.equal(response.status, 200);
   const { data } = await response.json();
   assert.deepEqual(data.evidence.map(({ type }) => type), ['pdf', 'audio']);
+  assert.deepEqual(data.evidence.map(({ extractedText }) => extractedText), ['PDF reference.', 'Spoken reference.']);
+  assert.deepEqual(requests.map(request => request.contents[0].parts.filter(({ inlineData }) => inlineData)
+    .map(({ inlineData }) => inlineData.mimeType)), [['application/pdf'], ['audio/m4a'], []]);
+  const audioMetadata = requests[2].contents[0].parts.filter(({ text }) => text)
+    .map(({ text }) => JSON.parse(text)).find(({ id }) => id === 'e2');
+  assert.equal(audioMetadata.extractedText, 'Spoken reference.');
 });
 
 test('limited evidence yields null scores and a legitimate-looking message yields low observed risk', async (t) => {

@@ -7,8 +7,8 @@ Integration QA and deployment preparation on December 5, 2026. Feature IDs follo
 | ID | Priority | Feature | Status |
 | --- | --- | --- | --- |
 | F01 | P0 | Channel picker | Integrated. Seven channels are accepted by the form and API. |
-| F02 | P0 | Multimodal scanner | Provider. Multipart text, URLs, supported images, PDFs, and audio are wired. |
-| F03 | P0 | Screenshot-first investigation | Provider. Preview, upload and transcript rendering were exercised in Chrome against Express. |
+| F02 | P0 | Multimodal scanner | Provider. Live runs processed pasted text, TXT, PNG, PDF and WAV. |
+| F03 | P0 | Screenshot-first investigation | Provider. Chrome covered preview and upload. Live Gemini read the intended marker in a generated PNG. |
 | F04 | P0 | Fact extraction | Provider. Server validates the schema and anchors excerpts to the referenced evidence. |
 | F05 | P0 | Scam category | Provider. Unknown and insufficient-evidence outcomes are supported. |
 | F06 | P0 | Explainable risk | Integrated. The UI exposes factors and the heuristic risk index. |
@@ -20,7 +20,7 @@ Integration QA and deployment preparation on December 5, 2026. Feature IDs follo
 | F12 | P0 | Requested actions | Provider. Classified actions appear with case evidence. |
 | F13 | P0 | Evidence-based explanations | Integrated. Flags and contradictions retain evidence references. |
 | F14 | P0 | Verification limitations | Integrated. Unavailable modules and uncertainty are displayed. |
-| F15 | P1 | Audio conversation analysis | Provider. MIME handling was tested. Live transcription needs a valid key and model. |
+| F15 | P1 | Audio conversation analysis | Provider. Live Gemini transcribed a generated WAV recording. Other supported formats were checked at the API boundary. |
 | F16 | P0 | Sender-channel mismatch | Integrated with provider extraction and email/domain rules. |
 | F17 | P0 | Claim vs Reality | Integrated. Shows what is supported, contradicted, suspicious or unverified. |
 | F18 | P0 | Reverse verification | Integrated. Offers independent-contact steps and questions. |
@@ -44,7 +44,7 @@ Integration QA and deployment preparation on December 5, 2026. Feature IDs follo
 | F36 | P1 | Recruitment journey | Integrated. Shows evidence mentions in typical stage order with dates only when supported. |
 | F37 | P1 | Financial exposure | Limited. Extracts supported INR requests. Ambiguous totals stay unknown. |
 | F38 | P1 | Evidence reliability | Integrated. Describes submitted, transcribed, URL-only or unreadable evidence. |
-| F39 | P1 | Investigation assistant | Provider. Chrome-to-Express test checks bounded evidence context and masked question text. |
+| F39 | P1 | Investigation assistant | Provider. Live response verified. Chrome-to-Express testing checks bounded case excerpts and masks labeled private values in the question. |
 | F40 | P1 | Verification questions | Integrated. Uses payment, vacancy, link and contradiction context. |
 | F41 | P1 | Safe reply | Integrated. Generates an editable draft for review. |
 | F42 | P2 | Campaign clustering | Deferred. |
@@ -90,7 +90,7 @@ Integration QA and deployment preparation on December 5, 2026. Feature IDs follo
 ## Release readiness
 
 - Browser integration covers the actual Express routes with only the Gemini network transport substituted in tests. It exercises multipart delivery, screenshots, pasted text, retries, verification limitations, assistant, drafts, and privacy controls.
-- Live Gemini processed generated text and an uploaded TXT document. A separate live Chrome run went through Express and Gemini and rendered an evidence-linked payment finding without a sample label. Normal local startup picked up the ignored local key despite a stale inherited key.
+- Live Gemini processed generated text, TXT, PNG, PDF, and WAV inputs and answered a follow-up question. The image, PDF and audio checks verified the intended content markers. A separate live Chrome run went through Express and Gemini and rendered an evidence-linked payment finding without a sample label. Normal local startup picked up the ignored local key despite a stale inherited key.
 - A combined screenshot, PDF and audio investigation exceeded the live provider deadline. Deployment smoke tests should exercise the actual provider and the expected attachment mix. Optional grounding needs a separate live check.
 - EMSCAD and UCI SMS are optional local signals when their trained artifacts are provided. PhishTank matching is tested with a synthetic index. Live coverage requires a fresh feed snapshot.
-- The public GitHub destination and public deployment were not available to verify. The repository, Blueprint and credentialed smoke command are prepared.
+- The [public GitHub repository](https://github.com/TejashRajuKV/Quad_Hackathon) and its `main` branch were verified. The Render Blueprint and credentialed smoke command are prepared. A hosted service URL has not been supplied for a deployment smoke test.

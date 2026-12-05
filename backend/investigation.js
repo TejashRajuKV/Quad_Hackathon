@@ -157,6 +157,9 @@ export async function investigate(channel, items, gemini, datasets, onProgress =
   if (evidence.some(({ extractedText }) => !extractedText.trim())) {
     limitations.push('Some uploaded media could not be read. Add a clearer copy or paste the relevant text.');
   }
+  if (response.mediaTranscriptionUnavailable) {
+    limitations.push('The multi-attachment analysis used only the evidence the provider could transcribe in time.');
+  }
 
   for (const item of evidence) {
     for (const { url, displayed } of extractUrlCandidates(item)) {
@@ -374,6 +377,7 @@ export async function investigate(channel, items, gemini, datasets, onProgress =
         ...(checkedReputation ? ['phishtank_reputation'] : []),
         ...(textSignals.status === 'checked' ? [textSignals.kind + '_text_signal'] : [])],
       unavailableModules: [...(groundingSources.length ? [] : ['independent_search']),
+        ...(response.mediaTranscriptionUnavailable ? ['media_transcription'] : []),
         ...(urlChecks.length && !checkedReputation ? ['phishtank_reputation'] : []),
         ...(textSignals.status === 'unavailable' ? [textSignals.kind + '_text_signal'] : []),
         ...(['unavailable', 'partial'].includes(qr.state) ? ['qr_decoding'] : []), 'campaign_matching'] }
